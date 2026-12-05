@@ -34,3 +34,6 @@ CI 28ba8dc（https://github.com/KiYouJyo/Lot_Test/actions/runs/47470136066）：
 
 新增本地嵌入式 WebGL 三维场景（WinUI WebView2，独立网格、深度缓冲、透视相机、轨道旋转、滚轮缩放和右键平移，不联网）；不支持 WebGL 时回退原轴测图。当前尚未验证 Windows WebView2 运行及 GPU 场景交互；新增工程读回日照重算。
 
+
+增加真实 COLLADA 1.4.1 三维交换导出（SketchUp 可导入），明确区分原生 SKP；SDK 官网目前不提供公共下载：https://extensions.sketchup.com/sketchup-sdk 。增加 Windows 桌面启动及实际二维/三维渲染 smoke test，不把编译成功等同于交互验收。等待 CI。
+

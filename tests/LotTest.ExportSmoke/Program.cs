@@ -19,7 +19,13 @@ try{
         Assert(x.IsSolid&&Math.Abs((box.Max.Z-box.Min.Z)-b.Height)<.001,"I02 3DM solid "+b.Id);
     }
     Dxf.Write(Path.Combine(dir,"sample.dxf"),site,scheme);
+    var dae=Path.Combine(dir,"sample.dae");ColladaExport.Write(dae,site,scheme);
+    var xml=System.Xml.Linq.XDocument.Load(dae);System.Xml.Linq.XNamespace ns="http://www.collada.org/2005/11/COLLADASchema";
+    Assert(xml.Descendants(ns+"triangles").Count()==scheme.Buildings.Length,"DAE building mesh count");
+    Assert(xml.Descendants(ns+"triangles").All(t=>(string?)t.Attribute("count")=="12"),"DAE closed rectangular prisms");
+    Assert(xml.Descendants(ns+"unit").Single().Attribute("meter")?.Value=="1","DAE meter units");
     File.WriteAllText(Path.Combine(dir,"expected.json"),System.Text.Json.JsonSerializer.Serialize(new{count=scheme.Buildings.Length,siteArea=site.Area,originX=site.Origin.X,originY=site.Origin.Y}));
     Console.WriteLine("DXF sample emitted for independent parser; SKP requires separately licensed runtime.");
     if(SketchUpExport.Available()){SketchUpExport.Write(Path.Combine(dir,"sample.skp"),site,scheme);Console.WriteLine("SKP emitted; independent readback pending");}
 }finally{if(args.Length==0)Directory.Delete(dir,true);}
+

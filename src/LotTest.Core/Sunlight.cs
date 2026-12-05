@@ -38,7 +38,7 @@ public static class Sunlight {
         var south=Geometry.Rotate(new(1,0),site.NorthDegrees+180);var hours=new List<double>();
         foreach(var b in buildings){
             var p=b.Footprint;
-            int edge=Enumerable.Range(0,p.Length).OrderByDescending(i=>{var d=p[(i+1)%p.Length]-p[i];return P.Dot(new(d.Y,-d.X)*(1/d.Length),south);}).First();
+            int edge=Enumerable.Range(0,p.Length).OrderByDescending(i=>{var d=p[(i+1)%p.Length]-p[i];return P.Dot(new P(d.Y,-d.X)*(1/d.Length),south);}).First();
             var a=p[edge];var next=p[(edge+1)%p.Length];var delta=next-a;var normal=new P(delta.Y,-delta.X)*(1/delta.Length);
             foreach(double fraction in new[]{.15,.5,.85}){
                 token.ThrowIfCancellationRequested();var sample=a+delta*fraction+normal*.001;int visible=0;
@@ -50,3 +50,4 @@ public static class Sunlight {
         return new(latitude.Value,c.Latitude==null,std,hours.Min(),hours.Average(),hours.Count,hours.Count(h=>h+1e-6<std.RequiredHours));
     }
 }
+

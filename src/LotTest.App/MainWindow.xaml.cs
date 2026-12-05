@@ -96,13 +96,13 @@ public sealed partial class MainWindow:Window{
     async Task Open(){try{var f=await PickOpen(".lottest");if(f==null)return;var p=ProjectStore.Load(f.Path);cts?.Cancel();generation++;cancel.IsEnabled=false;site=p.Site;undo.Clear();redo.Clear();constraints=p.Constraints;schemes=p.Schemes;selected=schemes.FirstOrDefault(s=>s.Id==p.SelectedId)??schemes.FirstOrDefault();north.Value=site.NorthDegrees;WriteConstraints(constraints);showEdges=false;BuildLeft();Refresh();status.Text="工程已打开";}catch(Exception ex){status.Text=ex.Message;}}
     async Task Save(){if(site==null)return;try{var f=await PickSave("Lot_Test 工程",".lottest");if(f!=null){ProjectStore.Save(f.Path,new(1,site,constraints,schemes,selected?.Id));status.Text="工程已保存";}}catch(Exception ex){status.Text=ex.Message;}}
     async Task Export(){if(site==null||selected==null){status.Text="请先生成并选择方案";return;}try{
-        var siteSnapshot=site;var schemeSnapshot=selected;var format=new ComboBox{ItemsSource=new[]{"DXF · AutoCAD","3DM · Rhino","SKP · SketchUp"},SelectedIndex=0};
+        var siteSnapshot=site;var schemeSnapshot=selected;var format=new ComboBox{ItemsSource=new[]{"DXF · AutoCAD","3DM · Rhino","DAE · SketchUp 交换","SKP · SketchUp（需 SDK）"},SelectedIndex=0};
         var original=new CheckBox{Content="保留原始坐标",IsChecked=true};var panel=new StackPanel{Spacing=10};panel.Children.Add(format);panel.Children.Add(original);
         var dialog=new ContentDialog{Title="导出所选方案",Content=panel,PrimaryButtonText="继续",CloseButtonText="取消",XamlRoot=Root.XamlRoot};
         if(await dialog.ShowAsync()!=ContentDialogResult.Primary)return;int kind=format.SelectedIndex;
-        if(kind==2&&!SketchUpExport.Available()){status.Text="SKP 需要合法安装的 SketchUp C SDK；请先使用 DXF 或 3DM";return;}
-        string ext=new[]{".dxf",".3dm",".skp"}[kind];var f=await PickSave(ext,ext);if(f==null)return;bool preserve=original.IsChecked==true;
-        await Task.Run(()=>{if(kind==0)Dxf.Write(f.Path,siteSnapshot,schemeSnapshot,preserve);else if(kind==1)RhinoExport.Write(f.Path,siteSnapshot,schemeSnapshot,preserve);else SketchUpExport.Write(f.Path,siteSnapshot,schemeSnapshot,preserve);});
+        if(kind==3&&!SketchUpExport.Available()){status.Text="SKP 需要合法安装的 SketchUp C SDK；请先使用 DXF 或 3DM";return;}
+        string ext=new[]{".dxf",".3dm",".dae",".skp"}[kind];var f=await PickSave(ext,ext);if(f==null)return;bool preserve=original.IsChecked==true;
+        await Task.Run(()=>{if(kind==0)Dxf.Write(f.Path,siteSnapshot,schemeSnapshot,preserve);else if(kind==1)RhinoExport.Write(f.Path,siteSnapshot,schemeSnapshot,preserve);else if(kind==2)ColladaExport.Write(f.Path,siteSnapshot,schemeSnapshot,preserve);else SketchUpExport.Write(f.Path,siteSnapshot,schemeSnapshot,preserve);});
         status.Text="已导出 "+f.Name;
     }catch(Exception ex){status.Text="导出失败："+ex.Message;}}
     void Refresh(){Draw();UpdateRight();candidates.Children.Clear();foreach(var s in schemes){var p=new StackPanel{Spacing=4};var thumb=new Canvas{Width=132,Height=76,Background=Brush(247,249,250)};Render(thumb,site,s,false,-35,1,false);p.Children.Add(thumb);p.Children.Add(T(s.Id+" · "+s.Family,13));p.Children.Add(T($"容积率 {s.Metrics.Far:F2}",13));var b=new Button{Content=p};b.Click+=(_,__)=>{selected=s;showEdges=false;Refresh();};candidates.Children.Add(b);}if(comparison.Visibility==Visibility.Visible)BuildComparison();}
@@ -145,6 +145,20 @@ public sealed partial class MainWindow:Window{
             }
         }
         sort.SelectionChanged+=(_,__)=>Populate();Populate();list.Children.Add(grid);list.Children.Add(Btn("导出当前方案",()=>_ = Export()));comparison.Content=list;
+    }
+    internal async Task<string> RunUiSmoke(string fixture){
+        var loaded=Dxf.Read(fixture);site=loaded;showEdges=true;is3d=false;edge=0;
+        BuildLeft();Refresh();await Task.Delay(150);
+        if(viewport.Children.Count<loaded.Boundary.Length)throw new Exception("Boundary view did not draw");
+        // Exercise actual boundary and rendering flows with a synthetic project.
+        site=loaded with{Edges=Enumerable.Repeat(new EdgeCondition(Setback:5,Confirmed:true,Adjacent:Adjacent.Parcel),loaded.Boundary.Length).ToArray()};
+        zone.SelectedItem="III";WriteConstraints(new Constraints(Zone:"III",ResidentialBlock:true));await Run();
+        if(selected==null||schemes.Length<2||viewport.Children.Count<3)throw new Exception("Workbench did not render candidate schemes");
+        int n=selected.Buildings.Length;ToggleCompare(true);if(comparison.Content==null)throw new Exception("Comparison not populated");ToggleCompare(false);
+        is3d=true;showEdges=false;Draw();
+        for(int i=0;i<100&&(!gpuReady||gpuBuildingCount!=n)&&!gpuFailed;i++)await Task.Delay(100);
+        if(!gpuReady||gpuTriangles<=0||gpuBuildingCount!=n)throw new Exception("WebGL scene not confirmed; fallback only");
+        return $"PASS desktop UI startup, boundary editor, 2D viewport, candidates, comparison and WebGL scene ({gpuTriangles} triangles)";
     }
     async Task InitGpu(){
         if(gpuReady||gpuFailed)return;
@@ -215,6 +229,7 @@ public sealed partial class MainWindow:Window{
         if(pickEdges)for(int i=0;i<s.Boundary.Length;i++){int n=i;var a=Pt(s.Boundary[i]);var b=Pt(s.Boundary[(i+1)%s.Boundary.Length]);var l=new Line{X1=a.X,Y1=a.Y,X2=b.X,Y2=b.Y,Stroke=edge==i?Brush(0,103,192):Brush(181,72,67),StrokeThickness=edge==i?5:3};l.PointerPressed+=(_,__)=>{edge=n;UpdateRight();Draw();};canvas.Children.Add(l);}
     }
 }
+
 
 
 
