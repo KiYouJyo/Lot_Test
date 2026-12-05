@@ -43,3 +43,6 @@ CI 28ba8dc（https://github.com/KiYouJyo/Lot_Test/actions/runs/47470136066）：
 
 CI a25885d：编译及 DXF/3DM/DAE 测试成功；桌面程序退出 0xC000027B，未生成 smoke report，因此该次发布未通过。新增启动阶段 trace、应用异常日志与 Windows 事件日志；WebView2 延迟至窗口 Loaded 初始化，避免启动时构造 WebView 控件。尚需重新运行验证。
 
+
+WinUI 启动 0xC000027B 诊断：参考 Microsoft WindowsAppSDK #6673 已解决的同类发布配置问题，启用 EnableMsixTooling 与 .NET SelfContained，并在发布后验证资源索引存在；是否解决本项目启动问题以 CI 实测为准。https://github.com/microsoft/WindowsAppSDK/issues/6673
+
