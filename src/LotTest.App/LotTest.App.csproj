@@ -10,4 +10,5 @@
     <ProjectReference Include="../LotTest.Core/LotTest.Core.csproj"/>
     <ProjectReference Include="../LotTest.Export/LotTest.Export.csproj"/>
   </ItemGroup>
-</Project>
+<ItemGroup><EmbeddedResource Include="Viewport3D.html" LogicalName="LotTest.Viewport3D.html"/></ItemGroup></Project>
+

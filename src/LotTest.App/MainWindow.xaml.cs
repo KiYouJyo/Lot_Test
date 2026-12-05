@@ -17,7 +17,7 @@ public sealed partial class MainWindow:Window{
     readonly Stack<Constraints> undo=new(),redo=new();
     readonly Grid shell=new(),workspace=new(),middle=new();
     readonly StackPanel left=new(){Spacing=10},right=new(){Spacing=12},candidates=new(){Orientation=Orientation.Horizontal,Spacing=10};
-    readonly Canvas viewport=new();readonly ScrollViewer comparison=new(){Visibility=Visibility.Collapsed};
+    readonly Canvas viewport=new();readonly Grid viewHost=new();readonly WebView2 gpuView=new(){Visibility=Visibility.Collapsed};bool gpuReady=false,gpuFailed=false;int gpuTriangles=0,gpuBuildingCount=-1;readonly ScrollViewer comparison=new(){Visibility=Visibility.Collapsed};
     readonly TextBlock status=new(){TextWrapping=TextWrapping.Wrap,FontSize=13};
     readonly NumberBox target=Num("目标容积率",2.5,.1,10,.1),far=Num("容积率上限",2.5,.1,10,.1),coverage=Num("建筑密度上限（%）",30,1,100,1),height=Num("建筑限高（m）",54,3,200,3),spacing=Num("最小净距（m）",12,.1,100,1),north=Num("北向角（°）",90,0,360,15);
     readonly ComboBox zone=new(){Header="建筑气候区",ItemsSource=new[]{"未选择","I","II","III","IV","V","VI","VII"},SelectedIndex=0,HorizontalAlignment=HorizontalAlignment.Stretch};
@@ -33,7 +33,7 @@ public sealed partial class MainWindow:Window{
     readonly Button generate=new(){Content="生成方案",HorizontalAlignment=HorizontalAlignment.Stretch};
     readonly Button cancel=new(){Content="取消",IsEnabled=false};
     bool is3d=true,showEdges=false,syncing=false;int edge=-1;double viewAngle=-35,zoom=1;
-    public MainWindow(){InitializeComponent();Title="Lot_Test · 住宅强排";AppWindow.Resize(new Windows.Graphics.SizeInt32(1440,900));Build();Closed+=(_,__)=>cts?.Cancel();}
+    public MainWindow(){InitializeComponent();Title="Lot_Test · 住宅强排";AppWindow.Resize(new Windows.Graphics.SizeInt32(1440,900));Build();Closed+=(_,__)=>{cts?.Cancel();gpuView.Close();};}
     static NumberBox Num(string title,double value,double min,double max,double step)=>new(){Header=title,Value=value,Minimum=min,Maximum=max,SmallChange=step,SpinButtonPlacementMode=NumberBoxSpinButtonPlacementMode.Compact,HorizontalAlignment=HorizontalAlignment.Stretch};
     static TextBlock T(string text,double size=14)=>new(){Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap};
     static SolidColorBrush Brush(byte r,byte g,byte b)=>new(WColor.FromArgb(255,r,g,b));
@@ -50,8 +50,8 @@ public sealed partial class MainWindow:Window{
         workspace.ColumnDefinitions.Add(new(){Width=new GridLength(290)});workspace.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});workspace.ColumnDefinitions.Add(new(){Width=new GridLength(270)});
         At(workspace,Panel(new ScrollViewer{Content=left}),0,0);At(workspace,middle,0,1);At(workspace,Panel(new ScrollViewer{Content=right}),0,2);
         middle.RowSpacing=12;middle.RowDefinitions.Add(new(){Height=GridLength.Auto});middle.RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});middle.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        var viewbar=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};viewbar.Children.Add(Btn("二维",()=>{is3d=false;Draw();}));viewbar.Children.Add(Btn("三维",()=>{is3d=true;showEdges=false;Draw();}));viewbar.Children.Add(Btn("旋转",()=>{viewAngle+=30;Draw();}));viewbar.Children.Add(Btn("适应窗口",()=>{zoom=1;Draw();}));At(middle,viewbar,0,0);
-        viewport.Background=Brush(247,249,250);viewport.SizeChanged+=(_,__)=>Draw();viewport.PointerWheelChanged+=(_,e)=>{zoom=Math.Clamp(zoom*Math.Pow(1.1,e.GetCurrentPoint(viewport).Properties.MouseWheelDelta/120.0),.4,4);Draw();e.Handled=true;};At(middle,viewport,1,0);
+        var viewbar=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};viewbar.Children.Add(Btn("二维",()=>{is3d=false;Draw();}));viewbar.Children.Add(Btn("三维",()=>{is3d=true;showEdges=false;Draw();}));viewbar.Children.Add(Btn("旋转",()=>{viewAngle+=30;if(gpuReady)gpuView.CoreWebView2.PostWebMessageAsJson("{\"type\":\"rotate\"}");Draw();}));viewbar.Children.Add(Btn("适应窗口",()=>{zoom=1;if(gpuReady)gpuView.CoreWebView2.PostWebMessageAsJson("{\"type\":\"reset\"}");Draw();}));At(middle,viewbar,0,0);
+        viewport.Background=Brush(247,249,250);viewport.SizeChanged+=(_,__)=>Draw();viewport.PointerWheelChanged+=(_,e)=>{zoom=Math.Clamp(zoom*Math.Pow(1.1,e.GetCurrentPoint(viewport).Properties.MouseWheelDelta/120.0),.4,4);Draw();e.Handled=true;};viewHost.Children.Add(viewport);viewHost.Children.Add(gpuView);At(middle,viewHost,1,0);Root.Loaded+=async(_,__)=>await InitGpu();
         At(middle,new ScrollViewer{HorizontalScrollMode=ScrollMode.Enabled,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollMode=ScrollMode.Disabled,Content=candidates},2,0);
         generate.Click+=async(_,__)=>{liveTimer.Stop();await Run();};cancel.Click+=(_,__)=>cts?.Cancel();
         liveTimer.Tick+=(_,__)=>{liveTimer.Stop();if(site!=null&&selected!=null&&!showEdges)_=Run();};
@@ -146,7 +146,34 @@ public sealed partial class MainWindow:Window{
         }
         sort.SelectionChanged+=(_,__)=>Populate();Populate();list.Children.Add(grid);list.Children.Add(Btn("导出当前方案",()=>_ = Export()));comparison.Content=list;
     }
-    void Draw()=>Render(viewport,site,selected,is3d,viewAngle,zoom,showEdges);
+    async Task InitGpu(){
+        if(gpuReady||gpuFailed)return;
+        try{
+            await gpuView.EnsureCoreWebView2Async();
+            gpuView.CoreWebView2.Settings.AreDevToolsEnabled=false;
+            gpuView.CoreWebView2.Settings.AreDefaultContextMenusEnabled=false;
+            gpuView.CoreWebView2.WebMessageReceived+=(_,e)=>{
+                try{using var message=System.Text.Json.JsonDocument.Parse(e.WebMessageAsJson);var root=message.RootElement;
+                    switch(root.GetProperty("type").GetString()){
+                        case "ready":gpuReady=true;Draw();break;
+                        case "rendered":gpuTriangles=root.GetProperty("triangles").GetInt32();gpuBuildingCount=root.GetProperty("buildings").GetInt32();break;
+                        case "error":gpuFailed=true;gpuReady=false;Draw();break;
+                    }
+                }catch{gpuFailed=true;gpuReady=false;Draw();}
+            };
+            using var stream=typeof(MainWindow).Assembly.GetManifestResourceStream("LotTest.Viewport3D.html")??throw new IOException("Missing 3D resource");
+            using var reader=new StreamReader(stream);gpuView.NavigateToString(await reader.ReadToEndAsync());
+        }catch{gpuFailed=true;gpuReady=false;Draw();}
+    }
+    void Draw(){
+        bool gpu=is3d&&!showEdges&&gpuReady&&!gpuFailed&&site!=null;
+        gpuView.Visibility=gpu?Visibility.Visible:Visibility.Collapsed;
+        viewport.Visibility=gpu?Visibility.Collapsed:Visibility.Visible;
+        if(!gpu){Render(viewport,site,selected,is3d,viewAngle,zoom,showEdges);return;}
+        var s=site!;double[] XY(P p)=>[p.X,p.Y];
+        var payload=new{type="scene",boundary=s.Boundary.Select(XY),inset=Geometry.Inset(s).Select(XY),buildings=(selected?.Buildings??[]).Select(b=>new{points=b.Footprint.Select(XY),height=b.Height})};
+        gpuView.CoreWebView2.PostWebMessageAsJson(System.Text.Json.JsonSerializer.Serialize(payload));
+    }
     void MoveBuilding(string id,P delta){
         if(site==null||selected==null||cts!=null)return;
         var arr=selected.Buildings.Select(b=>b.Id==id?b with{Center=b.Center+delta}:b).ToArray();
@@ -188,6 +215,7 @@ public sealed partial class MainWindow:Window{
         if(pickEdges)for(int i=0;i<s.Boundary.Length;i++){int n=i;var a=Pt(s.Boundary[i]);var b=Pt(s.Boundary[(i+1)%s.Boundary.Length]);var l=new Line{X1=a.X,Y1=a.Y,X2=b.X,Y2=b.Y,Stroke=edge==i?Brush(0,103,192):Brush(181,72,67),StrokeThickness=edge==i?5:3};l.PointerPressed+=(_,__)=>{edge=n;UpdateRight();Draw();};canvas.Children.Add(l);}
     }
 }
+
 
 
 
