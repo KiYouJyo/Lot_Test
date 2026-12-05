@@ -12,7 +12,8 @@ using WPoint=Windows.Foundation.Point;
 using WColor=Windows.UI.Color;
 
 namespace LotTest.App;
-public sealed partial class MainWindow:Window{
+public sealed class MainWindow:Window{
+    readonly Grid Root=new();
     Site? site;Constraints constraints=new();Scheme[] schemes=[];Scheme? selected;CancellationTokenSource? cts;int generation;
     readonly Stack<Constraints> undo=new(),redo=new();
     readonly Grid shell=new(),workspace=new(),middle=new();
@@ -33,7 +34,7 @@ public sealed partial class MainWindow:Window{
     readonly Button generate=new(){Content="生成方案",HorizontalAlignment=HorizontalAlignment.Stretch};
     readonly Button cancel=new(){Content="取消",IsEnabled=false};
     bool is3d=true,showEdges=false,syncing=false;int edge=-1;double viewAngle=-35,zoom=1;
-    public MainWindow(){App.Trace("MainWindow fields initialized");InitializeComponent();App.Trace("XAML window initialized");Title="Lot_Test · 住宅强排";Build();App.Trace("workspace constructed");try{AppWindow.Resize(new Windows.Graphics.SizeInt32(1440,900));}catch(Exception ex){App.Trace("window resize: "+ex.Message);}Closed+=(_,__)=>{cts?.Cancel();try{gpuView?.Close();}catch{}};}
+    public MainWindow(){App.Trace("MainWindow fields initialized");Content=Root;App.Trace("window content initialized");Title="Lot_Test · 住宅强排";Build();App.Trace("workspace constructed");try{AppWindow.Resize(new Windows.Graphics.SizeInt32(1440,900));}catch(Exception ex){App.Trace("window resize: "+ex.Message);}Closed+=(_,__)=>{cts?.Cancel();try{gpuView?.Close();}catch{}};}
     static NumberBox Num(string title,double value,double min,double max,double step)=>new(){Header=title,Value=value,Minimum=min,Maximum=max,SmallChange=step,SpinButtonPlacementMode=NumberBoxSpinButtonPlacementMode.Compact,HorizontalAlignment=HorizontalAlignment.Stretch};
     static TextBlock T(string text,double size=14)=>new(){Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap};
     static SolidColorBrush Brush(byte r,byte g,byte b)=>new(WColor.FromArgb(255,r,g,b));
@@ -230,6 +231,7 @@ public sealed partial class MainWindow:Window{
         if(pickEdges)for(int i=0;i<s.Boundary.Length;i++){int n=i;var a=Pt(s.Boundary[i]);var b=Pt(s.Boundary[(i+1)%s.Boundary.Length]);var l=new Line{X1=a.X,Y1=a.Y,X2=b.X,Y2=b.Y,Stroke=edge==i?Brush(0,103,192):Brush(181,72,67),StrokeThickness=edge==i?5:3};l.PointerPressed+=(_,__)=>{edge=n;UpdateRight();Draw();};canvas.Children.Add(l);}
     }
 }
+
 
 
 

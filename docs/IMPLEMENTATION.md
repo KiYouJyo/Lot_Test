@@ -49,3 +49,6 @@ WinUI 启动 0xC000027B 诊断：参考 Microsoft WindowsAppSDK #6673 已解决�
 
 SKP 增加可选原生读回测试：通过 SUModelCreateFromFileWithStatus 重新打开文件，核验根组数、每栋6面及高度。设置 LOTTEST_REQUIRE_SKP=1 后缺 SDK 或读回失败均使验收失败。官方接口 https://extensions.sketchup.com/developers/sketchup_c_api/sketchup/struct_s_u_model_ref.html 。当前未获得运行库，原生 SKP 仍不标记已验证。
 
+
+CI 736add9 的 trace 确认失败源为 MainWindow.InitializeComponent 的 XamlParseException（App 资源初始化成功），非求解或 WebGL。主窗口原本所有控件均由 C# 构建，现移除冗余 MainWindow.xaml，直接将 Root Grid 赋予 Window.Content，继续以启动 smoke 验证。
+
