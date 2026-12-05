@@ -21,7 +21,9 @@
     },
     {
       "clause": "3.1.1",
-      "status": "pending full applicability and verified table implementation"
+      "status": "conditional concept upper-bound screening implemented; lower range, legal applicability, actual green space, population and category interpretation pending",
+      "tableSource": "https://www.huaxiajianyan.com/ueditor/php/upload/file/20250731/1753950899139510.pdf",
+      "evaluator": "BlockProfiles.cs"
     },
     {
       "clause": "3.1.2",

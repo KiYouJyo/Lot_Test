@@ -32,13 +32,20 @@ public static class Solver {
             }
             if(placed.Count==0)continue;
             // Try different occupancy counts, then allocate integral floors without exceeding the area cap.
-            foreach(int n in new[]{placed.Count,Math.Max(1,placed.Count*3/4),Math.Max(1,placed.Count/2)}.Distinct()){
+            foreach(int n in new[]{placed.Count,Math.Max(1,placed.Count*3/4),Math.Max(1,placed.Count/2),Math.Max(1,placed.Count/3)}.Distinct())
+            foreach(int trialCap in new[]{Math.Min(cap,3),Math.Min(cap,6),Math.Min(cap,9),Math.Min(cap,17),cap}.Distinct()){
                 var arr=placed.OrderBy(_=>rng.Next()).Take(n).ToArray();
-                double total=arr.Sum(b=>b.Area);if(total>target+Geometry.Eps||cap<1)continue;
+                double total=arr.Sum(b=>b.Area);if(trialCap<1)continue;
+                var profile=c.ResidentialBlock?BlockProfiles.Match(c.Zone,trialCap,c.HighDensity):null;
+                if(c.ResidentialBlock&&BlockProfiles.Get(c.Zone,c.HighDensity).Length>0&&profile==null)continue;
+                if(profile!=null&&total>profile.CoverageMax*s.Area+Geometry.Eps)continue;
+                double trialTarget=Math.Min(target,profile==null?target:profile.FarMax*s.Area);
+                int effectiveCap=Math.Min(trialCap,profile==null?trialCap:(int)Math.Floor(profile.HeightMax/Rules.MinimumFloorHeight));
+                if(total>trialTarget+Geometry.Eps)continue;
                 int loops=0;
-                while(loops++<cap*n){
+                while(loops++<effectiveCap*n){
                     int idx=-1;double score=double.PositiveInfinity;
-                    for(int i=0;i<n;i++)if(arr[i].Floors<cap&&total+arr[i].Area<=target+Geometry.Eps){
+                    for(int i=0;i<n;i++)if(arr[i].Floors<effectiveCap&&total+arr[i].Area<=trialTarget+Geometry.Eps){
                         double v=arr[i].Floors+.01*i;if(v<score){score=v;idx=i;}}
                     if(idx<0)break;total+=arr[idx].Area;arr[idx]=arr[idx] with{Floors=arr[idx].Floors+1};
                 }
@@ -56,4 +63,5 @@ public static class Solver {
         return new(distinct.ToArray(),distinct.Count==0?"未找到满足指定几何约束的方案；检查退线、间距与目标":"概念方案；法规未全面核验");
     }
 }
+
 

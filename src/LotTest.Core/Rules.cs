@@ -28,9 +28,18 @@ public static class Rules {
         Check("SPACING",spacing,"项目最小净距；不代替日照或地方分类间距");
         checks.Add(new("ROAD_REFERENCE",s.Edges.All(e=>e.Confirmed&&e.Adjacent!=Adjacent.Unknown&&(e.Adjacent!=Adjacent.Road||e.Reference==ReferenceLine.RoadRedline))?CheckStatus.Pass:CheckStatus.Unknown,"道路红线及项目边界依据须确认；确认的城镇道路按概念保守包络处理",Source+" 3.2.6"));
         checks.Add(new("PROJECT_LIMITS",c.Confirmed?CheckStatus.Pass:CheckStatus.Unknown,"项目指标须经规划条件确认"));
-        checks.Add(new("BLOCK_TABLE",CheckStatus.NotImplemented,"街坊控制表适用性及平均层数分类尚待完整核验",Source+" 3.1.1"));
+        var profiles=BlockProfiles.Get(c.Zone,c.HighDensity);
+        if(!c.ResidentialBlock||profiles.Length==0)checks.Add(new("BLOCK_TABLE",CheckStatus.Unknown,"未确认街坊适用性或建筑气候区",Source+" 3.1.1"));
+        else if(b.Length>0){
+            double avg=b.Sum(x=>x.Area*x.Floors)/b.Sum(x=>x.Area);
+            var p=BlockProfiles.Match(c.Zone,c.HighDensity?b.Max(x=>x.Floors):avg,c.HighDensity);
+            bool ok=p!=null&&m.Far<=p.FarMax+Geometry.Eps&&m.Coverage<=p.CoverageMax+Geometry.Eps&&m.MaxHeight<=p.HeightMax+Geometry.Eps;
+            Check("BLOCK_UPPER_SCREEN",ok,p==null?"超出预设层数类别":$"街坊概念上限：FAR {p.FarMax:g}，密度 {p.CoverageMax:P0}，高度 {p.HeightMax:g} m",Source+" 3.1.1");
+            checks.Add(new("BLOCK_TABLE",CheckStatus.Unknown,"街坊上限为预筛；容积率区间下限、分类边界、真实绿地及高密度人口指标仍需核验",Source+" 3.1.1"));
+        }
         checks.Add(new("SUNLIGHT",CheckStatus.NotImplemented,"缺实际纬度、窗台与周边遮挡；不宣称日照通过",Source+" 3.1.2"));
         checks.Add(new("OTHER",CheckStatus.NotImplemented,"消防、配套、停车、绿地率等不在找形范围"));
         return checks.ToArray();
     }
 }
+

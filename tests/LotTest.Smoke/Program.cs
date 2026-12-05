@@ -21,5 +21,12 @@ try{
     var read=Dxf.Read(path);Assert(Math.Abs(read.Area-20000)<1e-6&&read.Origin==new P(10,20),"I01 DXF millimeters");
 }finally{File.Delete(path);}
 Assert(Math.Abs(Rules.EffectiveSetback(new EdgeCondition(Adjacent.Road,RoadClass.Arterial,2,ReferenceLine.RoadRedline,1,true))-4)<1e-6,"R02 conservative road redline envelope");
+Assert(BlockProfiles.Match("III",12)?.CoverageMax==.22,"R02 climate zone III");
+Assert(BlockProfiles.Match("I",18)?.FarMax==2.8,"R02 climate zone I");
+Assert(BlockProfiles.Match("VII",5,true)?.FarMax==1.5,"R02 dense profile");
+Assert(BlockProfiles.Get("未选择").Length==0,"R01 unknown zone");
+var screened=Solver.Generate(site,c with{Zone="III",ResidentialBlock=true});
+Assert(screened.Schemes.Length>0&&screened.Schemes.All(s=>s.Checks.Any(r=>r.Id=="BLOCK_UPPER_SCREEN"&&r.Status==CheckStatus.Pass)),"S03 climate screening");
 Console.WriteLine("All smoke tests passed");
+
 
