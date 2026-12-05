@@ -29,13 +29,13 @@ public sealed partial class MainWindow:Window{
     readonly Button generate=new(){Content="生成方案",HorizontalAlignment=HorizontalAlignment.Stretch};
     readonly Button cancel=new(){Content="取消",IsEnabled=false};
     bool is3d=true,showEdges=false,syncing=false;int edge=-1;double viewAngle=-35,zoom=1;
-    public MainWindow(){InitializeComponent();Title="Lot_Test · 住宅强排";Build();Closed+=(_,__)=>cts?.Cancel();}
+    public MainWindow(){InitializeComponent();Title="Lot_Test · 住宅强排";AppWindow.Resize(new Windows.Graphics.SizeInt32(1440,900));Build();Closed+=(_,__)=>cts?.Cancel();}
     static NumberBox Num(string title,double value,double min,double max,double step)=>new(){Header=title,Value=value,Minimum=min,Maximum=max,SmallChange=step,SpinButtonPlacementMode=NumberBoxSpinButtonPlacementMode.Compact,HorizontalAlignment=HorizontalAlignment.Stretch};
     static TextBlock T(string text,double size=14)=>new(){Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap};
     static SolidColorBrush Brush(byte r,byte g,byte b)=>new(WColor.FromArgb(255,r,g,b));
     static Button Btn(string text,Action action){var b=new Button{Content=text};b.Click+=(_,__)=>action();return b;}
     static Border Panel(UIElement child)=>new(){Child=child,Padding=new Thickness(16),CornerRadius=new CornerRadius(8),BorderThickness=new Thickness(1),BorderBrush=Brush(224,224,224)};
-    static void At(Grid g,UIElement v,int r,int c){Grid.SetRow(v,r);Grid.SetColumn(v,c);g.Children.Add(v);}
+    static void At(Grid g,FrameworkElement v,int r,int c){Grid.SetRow(v,r);Grid.SetColumn(v,c);g.Children.Add(v);}
     void Build(){
         Root.Children.Add(shell);shell.RowDefinitions.Add(new(){Height=GridLength.Auto});shell.RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});shell.RowDefinitions.Add(new(){Height=GridLength.Auto});
         var bar=new StackPanel{Orientation=Orientation.Horizontal,Spacing=10,Padding=new Thickness(12)};
@@ -49,14 +49,16 @@ public sealed partial class MainWindow:Window{
         var viewbar=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};viewbar.Children.Add(Btn("二维",()=>{is3d=false;Draw();}));viewbar.Children.Add(Btn("三维",()=>{is3d=true;showEdges=false;Draw();}));viewbar.Children.Add(Btn("旋转",()=>{viewAngle+=30;Draw();}));viewbar.Children.Add(Btn("适应窗口",()=>{zoom=1;Draw();}));At(middle,viewbar,0,0);
         viewport.Background=Brush(247,249,250);viewport.SizeChanged+=(_,__)=>Draw();viewport.PointerWheelChanged+=(_,e)=>{zoom=Math.Clamp(zoom*Math.Pow(1.1,e.GetCurrentPoint(viewport).Properties.MouseWheelDelta/120.0),.4,4);Draw();e.Handled=true;};At(middle,viewport,1,0);
         At(middle,new ScrollViewer{HorizontalScrollMode=ScrollMode.Enabled,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollMode=ScrollMode.Disabled,Content=candidates},2,0);
-        generate.Click+=async(_,__)=>await Run();cancel.Click+=(_,__)=>cts?.Cancel();
+        generate.Click+=async(_,__)=>{liveTimer.Stop();await Run();};cancel.Click+=(_,__)=>cts?.Cancel();
         liveTimer.Tick+=(_,__)=>{liveTimer.Stop();if(site!=null&&selected!=null&&!showEdges)_=Run();};
         targetSlider.ValueChanged+=(_,e)=>{if(!syncing){target.Value=e.NewValue;if(selected!=null&&!showEdges){liveTimer.Stop();liveTimer.Start();}}};target.ValueChanged+=(_,e)=>{if(double.IsFinite(e.NewValue)&&!syncing){syncing=true;targetSlider.Value=Math.Clamp(e.NewValue,.1,5);syncing=false;}};
         BuildLeft();UpdateRight();status.Text="导入一条闭合 DXF 地块边界开始；当前为概念找形工具。";
     }
     void BuildLeft(){
         left.Children.Clear();left.Children.Add(T("项目条件",20));left.Children.Add(T(site==null?"尚未导入地块":$"用地面积  {site.Area:N0} m²",17));
-        left.Children.Add(zone);left.Children.Add(block);left.Children.Add(dense);left.Children.Add(north);left.Children.Add(target);left.Children.Add(targetSlider);left.Children.Add(far);left.Children.Add(height);left.Children.Add(coverage);left.Children.Add(spacing);left.Children.Add(confirmed);
+        left.Children.Add(zone);left.Children.Add(target);left.Children.Add(targetSlider);left.Children.Add(height);
+        var advanced=new StackPanel{Spacing=10};advanced.Children.Add(block);advanced.Children.Add(dense);advanced.Children.Add(north);advanced.Children.Add(far);advanced.Children.Add(coverage);advanced.Children.Add(spacing);advanced.Children.Add(confirmed);
+        left.Children.Add(new Expander{Header="其他项目条件",Content=advanced,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch});
         left.Children.Add(Btn("编辑边界与退线",()=>{if(site==null)return;showEdges=true;is3d=false;edge=0;UpdateRight();Draw();}));
         left.Children.Add(generate);left.Children.Add(cancel);
     }
@@ -72,7 +74,7 @@ public sealed partial class MainWindow:Window{
             var snapshot=site with{NorthDegrees=north.Value};var c=next;
             cts?.Cancel();var local=new CancellationTokenSource();cts=local;int id=++generation;cancel.IsEnabled=true;status.Text="正在生成候选方案…";
             try{var result=await Task.Run(()=>Solver.Generate(snapshot,c,42,local.Token),local.Token);
-                if(id!=generation||local.IsCancellationRequested)return;if(record&&next!=previous){undo.Push(previous);redo.Clear();}site=snapshot;constraints=next;schemes=result.Schemes;selected=schemes.FirstOrDefault();showEdges=false;status.Text=result.Message+"；"+schemes.Length+" 个候选";Refresh();}
+                if(id!=generation)return;if(local.IsCancellationRequested){WriteConstraints(constraints);north.Value=site.NorthDegrees;status.Text="生成已取消，保留旧方案";return;}if(record&&next!=previous){undo.Push(previous);redo.Clear();}site=snapshot;constraints=next;schemes=result.Schemes;selected=schemes.FirstOrDefault();showEdges=false;status.Text=result.Message+"；"+schemes.Length+" 个候选";Refresh();}
             catch(OperationCanceledException){if(id==generation){WriteConstraints(constraints);north.Value=site.NorthDegrees;status.Text="生成已取消，保留旧方案";};}
             finally{if(ReferenceEquals(cts,local)){cancel.IsEnabled=false;cts=null;}local.Dispose();}
         }catch(Exception ex){status.Text=ex.Message;}
@@ -119,7 +121,26 @@ public sealed partial class MainWindow:Window{
         right.Children.Add(Btn("比较方案",()=>ToggleCompare(true)));
     }
     void ToggleCompare(bool show){workspace.Visibility=show?Visibility.Collapsed:Visibility.Visible;comparison.Visibility=show?Visibility.Visible:Visibility.Collapsed;if(show)BuildComparison();}
-    void BuildComparison(){var list=new StackPanel{Spacing=12,Padding=new Thickness(12)};list.Children.Add(T("方案比较",24));foreach(var s in schemes.OrderBy(s=>Math.Abs(s.Metrics.Far-constraints.TargetFar))){var row=new StackPanel{Orientation=Orientation.Horizontal,Spacing=20};var thumb=new Canvas{Width=250,Height=150,Background=Brush(247,249,250)};Render(thumb,site,s,false,-35,1,false);row.Children.Add(thumb);var details=new StackPanel{Spacing=8};details.Children.Add(T(s.Id+" · "+s.Family,20));details.Children.Add(T($"容积率 {s.Metrics.Far:F2}   密度 {s.Metrics.Coverage:P1}   {s.Metrics.Count} 栋   {s.Metrics.MaxHeight:F1} m"));details.Children.Add(Btn("选用方案",()=>{selected=s;ToggleCompare(false);Refresh();}));row.Children.Add(details);list.Children.Add(Panel(row));}comparison.Content=list;}
+    void BuildComparison(){
+        var list=new StackPanel{Spacing=12,Padding=new Thickness(16)};list.Children.Add(T("方案比较",24));
+        var sort=new ComboBox{ItemsSource=new[]{"接近目标容积率","建筑密度","最高建筑","建筑数量"},SelectedIndex=0};list.Children.Add(sort);
+        var grid=new Grid{ColumnSpacing=12,RowSpacing=12};
+        for(int i=0;i<3;i++)grid.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});
+        void Populate(){
+            grid.Children.Clear();grid.RowDefinitions.Clear();int index=0;
+            var ordered=sort.SelectedIndex switch{1=>schemes.OrderBy(s=>s.Metrics.Coverage),2=>schemes.OrderBy(s=>s.Metrics.MaxHeight),3=>schemes.OrderBy(s=>s.Metrics.Count),_=>schemes.OrderBy(s=>Math.Abs(s.Metrics.Far-constraints.TargetFar))};
+            foreach(var s in ordered){int row=index/3,col=index%3;if(col==0)grid.RowDefinitions.Add(new(){Height=GridLength.Auto});
+                var card=new StackPanel{Spacing=12};card.Children.Add(T(s.Id+" · "+s.Family,20));
+                var thumb=new Canvas{Height=210,Width=330,Background=Brush(247,249,250)};
+                var box=new Viewbox{Stretch=Stretch.Uniform,Child=thumb};Render(thumb,site,s,false,-35,1,false);card.Children.Add(box);
+                card.Children.Add(T($"容积率   {s.Metrics.Far:F2}",24));card.Children.Add(T($"建筑密度 {s.Metrics.Coverage:P1}    {s.Metrics.Count} 栋"));
+                card.Children.Add(T($"最高建筑 {s.Metrics.MaxHeight:F1} m"));
+                card.Children.Add(Btn(selected?.Id==s.Id?"当前方案":"选用方案",()=>{selected=s;ToggleCompare(false);Refresh();}));
+                At(grid,Panel(card),row,col);index++;
+            }
+        }
+        sort.SelectionChanged+=(_,__)=>Populate();Populate();list.Children.Add(grid);list.Children.Add(Btn("导出当前方案",()=>_ = Export()));comparison.Content=list;
+    }
     void Draw()=>Render(viewport,site,selected,is3d,viewAngle,zoom,showEdges);
     void MoveBuilding(string id,P delta){
         if(site==null||selected==null||cts!=null)return;
@@ -160,5 +181,6 @@ public sealed partial class MainWindow:Window{
         if(pickEdges)for(int i=0;i<s.Boundary.Length;i++){int n=i;var a=Pt(s.Boundary[i]);var b=Pt(s.Boundary[(i+1)%s.Boundary.Length]);var l=new Line{X1=a.X,Y1=a.Y,X2=b.X,Y2=b.Y,Stroke=edge==i?Brush(0,103,192):Brush(181,72,67),StrokeThickness=edge==i?5:3};l.PointerPressed+=(_,__)=>{edge=n;UpdateRight();Draw();};canvas.Children.Add(l);}
     }
 }
+
 
 

@@ -27,3 +27,11 @@ Windows 下运行 `powershell -ExecutionPolicy Bypass -File scripts/build.ps1`�
 - [开发代理约定](AGENTS.md)
 
 法规只在适用条件、条文有效性和计算逻辑核验后启用；初步体量不等同于正式合规设计。界面示例数据并非实际法规数值。
+
+## 快速试用（待 Windows 构建通过）
+
+1. 从 [Actions](https://github.com/KiYouJyo/Lot_Test/actions) 获取成功构建的 Windows x64 artifact，或运行本地构建脚本。
+2. 打开 `LotTest.App.exe`，导入 `examples/rectangle.dxf`（200×100 m 合成示例）。
+3. 指定气候区、确认项目条件及边界退线；默认值为概念假设，不是法定项目指标。
+4. 生成方案、切换二维/三维、比较、导出。SKP 需要授权的官方 SDK 运行库。
+

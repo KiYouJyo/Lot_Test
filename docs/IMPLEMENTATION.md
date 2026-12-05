@@ -22,3 +22,6 @@ Windows 11 + VS2022/更高版本（.NET 8 SDK、Windows SDK、WinUI 工作负载
 
 首次 Windows CI 因 Rhino3dm AllLayers.Add 返回 void 编译失败，已改用 AddLayer。新增真实 3DM 写入/读回、实体/楼高检查及独立 ezdxf 解析测试。等待新提交的 CI 验证。
 
+
+CI 28ba8dc（https://github.com/KiYouJyo/Lot_Test/actions/runs/47470136066）：Linux 核心测试通过；Windows 核心测试通过；3DM 真实文件读回、单位、楼栋数、封闭挤出体及高度通过。随后 WinUI C# 编译发现 Grid.SetRow/SetColumn 要求 FrameworkElement（不是 UIElement），本轮已修正；尚需重新构建确认。补充 1440×900 初始窗口、折叠高级条件、三列方案对比、排序和 rectangle.dxf 示例。
+
