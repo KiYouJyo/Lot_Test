@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "0.1-demo",
+  "note": "Synthetic geometry fixture; setbacks and development limits are hypothetical, not legal standards.",
+  "unit": "m",
+  "origin": [
+    0,
+    0
+  ],
+  "northVector": [
+    0,
+    1
+  ],
+  "boundaryVertices": [
+    [
+      0,
+      0
+    ],
+    [
+      200,
+      0
+    ],
+    [
+      200,
+      100
+    ],
+    [
+      0,
+      100
+    ]
+  ],
+  "edges": [
+    {
+      "id": "south",
+      "start": 0,
+      "end": 1,
+      "adjacentType": "road",
+      "roadClass": "local",
+      "setbackReference": "site_boundary",
+      "setbackM": 5
+    },
+    {
+      "id": "east",
+      "start": 1,
+      "end": 2,
+      "adjacentType": "road",
+      "roadClass": "secondary",
+      "setbackReference": "site_boundary",
+      "setbackM": 8
+    },
+    {
+      "id": "north",
+      "start": 2,
+      "end": 3,
+      "adjacentType": "road",
+      "roadClass": "arterial",
+      "setbackReference": "site_boundary",
+      "setbackM": 12
+    },
+    {
+      "id": "west",
+      "start": 3,
+      "end": 0,
+      "adjacentType": "parcel",
+      "roadClass": null,
+      "setbackReference": "site_boundary",
+      "setbackM": 6
+    }
+  ],
+  "inputs": {
+    "regulationZone": null,
+    "targetFar": 2.5,
+    "farLimit": 2.5,
+    "heightLimitM": 54,
+    "assumptions": true
+  },
+  "expected": {
+    "siteAreaM2": 20000,
+    "buildableAreaM2": 15438
+  }
+}

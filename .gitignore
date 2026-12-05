@@ -1,0 +1,19 @@
+# Visual Studio / .NET
+.vs/
+**/bin/
+**/obj/
+*.user
+*.suo
+TestResults/
+artifacts/
+AppPackages/
+*.pfx
+.env
+.env.*
+!.env.example
+# Local projects and third-party SDKs
+local/
+sdk/
+*.lottest
+.DS_Store
+Thumbs.db

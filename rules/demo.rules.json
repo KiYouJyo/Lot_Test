@@ -1,0 +1,22 @@
+[
+  {
+    "id": "DEMO.FAR.MAX",
+    "version": "0.1",
+    "status": "demo",
+    "enabled": false,
+    "category": "far",
+    "source": {
+      "kind": "demo",
+      "reference": "Synthetic test only; not a regulation"
+    },
+    "conditions": {
+      "use": "residential"
+    },
+    "constraint": {
+      "evaluatorId": "far.limit",
+      "operator": "lte",
+      "value": 2.5,
+      "unit": "ratio"
+    }
+  }
+]

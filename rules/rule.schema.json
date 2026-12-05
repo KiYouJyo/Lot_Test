@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Lot_Test rule definition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "status",
+    "enabled",
+    "category",
+    "source",
+    "conditions",
+    "constraint"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "verified",
+        "demo",
+        "retired"
+      ]
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "category": {
+      "enum": [
+        "far",
+        "coverage",
+        "height",
+        "setback",
+        "spacing",
+        "floor_height",
+        "sunlight",
+        "other"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "kind",
+        "reference"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "national",
+            "local",
+            "project",
+            "demo"
+          ]
+        },
+        "reference": {
+          "type": "string"
+        },
+        "clause": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "effectiveDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "retiredDate": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "additionalProperties": false
+    },
+    "conditions": {
+      "type": "object",
+      "description": "Typed condition fields must be validated by the registered evaluator; unknown fields are not automatically interpreted."
+    },
+    "constraint": {
+      "type": "object",
+      "required": [
+        "evaluatorId"
+      ],
+      "properties": {
+        "evaluatorId": {
+          "type": "string"
+        },
+        "operator": {
+          "enum": [
+            "lte",
+            "gte",
+            "eq",
+            "custom"
+          ]
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "enum": [
+            "m",
+            "m2",
+            "ratio",
+            "hours",
+            "floors"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "reviewedAt": {
+      "type": "string",
+      "format": "date"
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "enabled": {
+            "const": true
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "then": {
+        "required": [
+          "reviewedAt",
+          "tests"
+        ],
+        "properties": {
+          "status": {
+            "const": "verified"
+          },
+          "source": {
+            "required": [
+              "clause",
+              "url"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "national",
+                  "local",
+                  "project"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
