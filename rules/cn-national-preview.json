@@ -1,0 +1,31 @@
+{
+  "version": "GB55038-2025-preview-1",
+  "source": "https://ghzrzyw.beijing.gov.cn/biaozhunguanli/bzzl/202506/P020250609570099619169.pdf",
+  "effective": "2025-05-01",
+  "status": "partially implemented; not comprehensive",
+  "rules": [
+    {
+      "clause": "4.1.2(1)",
+      "minimumFloorHeightM": 3,
+      "status": "implemented; automated test pending"
+    },
+    {
+      "clause": "3.2.6",
+      "condition": "height > 10m",
+      "urbanRoadRedlineM": {
+        "facadeWithoutEntrance": 3,
+        "facadeWithEntrance": 5,
+        "gable": 2
+      },
+      "status": "conservative 5m envelope only when actual road redline confirmed; not full evaluator"
+    },
+    {
+      "clause": "3.1.1",
+      "status": "pending full applicability and verified table implementation"
+    },
+    {
+      "clause": "3.1.2",
+      "status": "pending exact sunlight model"
+    }
+  ]
+}
