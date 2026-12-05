@@ -40,3 +40,6 @@ CI 28ba8dc（https://github.com/KiYouJyo/Lot_Test/actions/runs/47470136066）：
 
 增加日照筛选搜索预算（最多96组不同候选特征，而非先只筛前8组）、拖动即时几何预览、重新导入时清空旧项目条件、GB 55031-2022 3.1/3.2 概念面积及高度口径的未核验说明，并将规则明细折叠避免堆叠小字。GB 55031 公开条文：https://gf.cabr-fire.com/m/article-41794.htm 。
 
+
+CI a25885d：编译及 DXF/3DM/DAE 测试成功；桌面程序退出 0xC000027B，未生成 smoke report，因此该次发布未通过。新增启动阶段 trace、应用异常日志与 Windows 事件日志；WebView2 延迟至窗口 Loaded 初始化，避免启动时构造 WebView 控件。尚需重新运行验证。
+
