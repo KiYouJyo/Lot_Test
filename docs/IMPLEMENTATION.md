@@ -25,3 +25,6 @@ Windows 11 + VS2022/更高版本（.NET 8 SDK、Windows SDK、WinUI 工作负载
 
 CI 28ba8dc（https://github.com/KiYouJyo/Lot_Test/actions/runs/47470136066）：Linux 核心测试通过；Windows 核心测试通过；3DM 真实文件读回、单位、楼栋数、封闭挤出体及高度通过。随后 WinUI C# 编译发现 Grid.SetRow/SetColumn 要求 FrameworkElement（不是 UIElement），本轮已修正；尚需重新构建确认。补充 1440×900 初始窗口、折叠高级条件、三列方案对比、排序和 rectangle.dxf 示例。
 
+
+复查中修复了高级条件 Expander 重复挂载导致的潜在导入异常、撤销/重做对当前快照的一致性问题、工程法规版本和非法楼栋数据校验；增加梯形及非法建筑测试。此轮代码仍需 CI 验证。
+

@@ -15,11 +15,12 @@ public static class Rules {
         if(new[]{c.TargetFar,c.FarLimit,c.CoverageLimit,c.HeightLimit,c.Spacing}.Any(x=>!double.IsFinite(x))||
            c.TargetFar<=0||c.FarLimit<=0||c.CoverageLimit<=0||c.CoverageLimit>1||c.HeightLimit<3||c.Spacing<=0)throw new ArgumentException("开发条件无效；请检查容积率、密度、限高及间距");
     }
+    public static bool ValidBuilding(Building b)=>new[]{b.Width,b.Depth,b.Center.X,b.Center.Y,b.Angle,b.FloorHeight}.All(double.IsFinite)&&b.Width>0&&b.Depth>0&&b.Floors>0&&b.Floors<=26&&b.FloorHeight>=MinimumFloorHeight;
     public static Metrics Measure(Site s,Building[] b)=>new(b.Sum(x=>x.Area*x.Floors)/s.Area,b.Sum(x=>x.Area)/s.Area,b.Sum(x=>x.Area*x.Floors),b.Length,b.Length==0?0:b.Max(x=>x.Height));
     public static RuleResult[] Evaluate(Site s,Constraints c,Building[] b,P[] inset){
         var m=Measure(s,b);var checks=new List<RuleResult>();
         void Check(string id,bool ok,string detail,string source="项目条件")=>checks.Add(new(id,ok?CheckStatus.Pass:CheckStatus.Fail,detail,source));
-        Check("GEOM",b.Length>0&&b.All(x=>x.Footprint.All(p=>Geometry.Contains(inset,p))),"完整基底位于控制线内");
+        Check("GEOM",b.Length>0&&b.All(ValidBuilding)&&b.All(x=>x.Footprint.All(p=>Geometry.Contains(inset,p))),"完整基底位于控制线内");
         Check("FAR",m.Far<=c.FarLimit+Geometry.Eps,"计容面积为等截面体量估算");
         Check("COVERAGE",m.Coverage<=c.CoverageLimit+Geometry.Eps,"基底面积 / 用地面积");
         Check("HEIGHT",m.MaxHeight<=c.HeightLimit+Geometry.Eps,"层数 × 层高，概念高度");
@@ -43,5 +44,6 @@ public static class Rules {
         return checks.ToArray();
     }
 }
+
 
 

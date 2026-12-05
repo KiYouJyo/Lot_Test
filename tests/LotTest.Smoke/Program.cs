@@ -27,6 +27,11 @@ Assert(BlockProfiles.Match("VII",5,true)?.FarMax==1.5,"R02 dense profile");
 Assert(BlockProfiles.Get("未选择").Length==0,"R01 unknown zone");
 var screened=Solver.Generate(site,c with{Zone="III",ResidentialBlock=true});
 Assert(screened.Schemes.Length>0&&screened.Schemes.All(s=>s.Checks.Any(r=>r.Id=="BLOCK_UPPER_SCREEN"&&r.Status==CheckStatus.Pass)),"S03 climate screening");
+var trapezoid=Geometry.ValidateConvex(new[]{new P(0,0),new P(200,0),new P(170,100),new P(10,100)});
+var trapSite=new Site(trapezoid,new(0,0),1,Enumerable.Repeat(new EdgeCondition(Setback:8),4).ToArray());
+Assert(Geometry.Inset(trapSite).All(p=>Geometry.Contains(trapezoid,p))&&Geometry.Area(Geometry.Inset(trapSite))<trapSite.Area,"G04 trapezoid");
+Assert(!Rules.ValidBuilding(new("bad","板式",new(0,0),-1,10,0,1)),"invalid footprint");
 Console.WriteLine("All smoke tests passed");
+
 
 

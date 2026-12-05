@@ -25,6 +25,7 @@ public sealed partial class MainWindow:Window{
     readonly CheckBox block=new(){Content="按居住街坊指标预筛",IsChecked=true};
     readonly CheckBox dense=new(){Content="低层 / 多层高密度"};
     readonly DispatcherTimer liveTimer=new(){Interval=TimeSpan.FromMilliseconds(400)};
+    readonly Expander advancedSettings=new(){Header="其他项目条件",HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
     readonly Slider targetSlider=new(){Minimum=.1,Maximum=5,StepFrequency=.1,Value=2.5};
     readonly Button generate=new(){Content="生成方案",HorizontalAlignment=HorizontalAlignment.Stretch};
     readonly Button cancel=new(){Content="取消",IsEnabled=false};
@@ -57,15 +58,15 @@ public sealed partial class MainWindow:Window{
     void BuildLeft(){
         left.Children.Clear();left.Children.Add(T("项目条件",20));left.Children.Add(T(site==null?"尚未导入地块":$"用地面积  {site.Area:N0} m²",17));
         left.Children.Add(zone);left.Children.Add(target);left.Children.Add(targetSlider);left.Children.Add(height);
-        var advanced=new StackPanel{Spacing=10};advanced.Children.Add(block);advanced.Children.Add(dense);advanced.Children.Add(north);advanced.Children.Add(far);advanced.Children.Add(coverage);advanced.Children.Add(spacing);advanced.Children.Add(confirmed);
-        left.Children.Add(new Expander{Header="其他项目条件",Content=advanced,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch});
+        if(advancedSettings.Content==null){var advanced=new StackPanel{Spacing=10};advanced.Children.Add(block);advanced.Children.Add(dense);advanced.Children.Add(north);advanced.Children.Add(far);advanced.Children.Add(coverage);advanced.Children.Add(spacing);advanced.Children.Add(confirmed);advancedSettings.Content=advanced;}
+        left.Children.Add(advancedSettings);
         left.Children.Add(Btn("编辑边界与退线",()=>{if(site==null)return;showEdges=true;is3d=false;edge=0;UpdateRight();Draw();}));
         left.Children.Add(generate);left.Children.Add(cancel);
     }
     Constraints ReadConstraints()=>new(target.Value,far.Value,coverage.Value/100,height.Value,spacing.Value,zone.SelectedItem?.ToString()??"未选择",confirmed.IsChecked==true,block.IsChecked==true,dense.IsChecked==true);
     void WriteConstraints(Constraints c){syncing=true;target.Value=c.TargetFar;targetSlider.Value=Math.Clamp(c.TargetFar,.1,5);far.Value=c.FarLimit;height.Value=c.HeightLimit;coverage.Value=c.CoverageLimit*100;spacing.Value=c.Spacing;zone.SelectedItem=c.Zone;confirmed.IsChecked=c.Confirmed;block.IsChecked=c.ResidentialBlock;dense.IsChecked=c.HighDensity;syncing=false;}
-    void Undo(){if(undo.Count==0)return;redo.Push(constraints);constraints=undo.Pop();WriteConstraints(constraints);_ = Run(false);}
-    void Redo(){if(redo.Count==0)return;undo.Push(constraints);constraints=redo.Pop();WriteConstraints(constraints);_ = Run(false);}
+    void Undo(){if(undo.Count==0||cts!=null)return;redo.Push(constraints);var desired=undo.Pop();WriteConstraints(desired);_ = Run(false);}
+    void Redo(){if(redo.Count==0||cts!=null)return;undo.Push(constraints);var desired=redo.Pop();WriteConstraints(desired);_ = Run(false);}
     async Task Run(bool record=true){
         if(site==null){status.Text="请先导入地块。";return;}
         try{
@@ -87,9 +88,9 @@ public sealed partial class MainWindow:Window{
             var unit=new ComboBox{ItemsSource=new[]{"米","毫米","厘米","英尺","英寸"},SelectedIndex=0};
             var d=new ContentDialog{Title="确认 DXF 单位",Content=unit,PrimaryButtonText="导入",CloseButtonText="取消",XamlRoot=Root.XamlRoot};
             if(await d.ShowAsync()!=ContentDialogResult.Primary)return;loaded=Dxf.Read(f.Path,new[]{1d,.001,.01,.3048,.0254}[unit.SelectedIndex]);}
-        cts?.Cancel();cts=null;generation++;cancel.IsEnabled=false;site=loaded;schemes=[];selected=null;edge=0;showEdges=true;is3d=false;ToggleCompare(false);BuildLeft();Refresh();status.Text="地块已导入。点击边线设置退线；未确认条件仅用于假设测算。";
+        cts?.Cancel();cts=null;generation++;cancel.IsEnabled=false;site=loaded;undo.Clear();redo.Clear();schemes=[];selected=null;edge=0;showEdges=true;is3d=false;ToggleCompare(false);BuildLeft();Refresh();status.Text="地块已导入。点击边线设置退线；未确认条件仅用于假设测算。";
     }catch(Exception ex){status.Text="导入失败："+ex.Message;}}
-    async Task Open(){try{var f=await PickOpen(".lottest");if(f==null)return;var p=ProjectStore.Load(f.Path);cts?.Cancel();generation++;cancel.IsEnabled=false;site=p.Site;constraints=p.Constraints;schemes=p.Schemes;selected=schemes.FirstOrDefault(s=>s.Id==p.SelectedId)??schemes.FirstOrDefault();north.Value=site.NorthDegrees;WriteConstraints(constraints);showEdges=false;BuildLeft();Refresh();status.Text="工程已打开";}catch(Exception ex){status.Text=ex.Message;}}
+    async Task Open(){try{var f=await PickOpen(".lottest");if(f==null)return;var p=ProjectStore.Load(f.Path);cts?.Cancel();generation++;cancel.IsEnabled=false;site=p.Site;undo.Clear();redo.Clear();constraints=p.Constraints;schemes=p.Schemes;selected=schemes.FirstOrDefault(s=>s.Id==p.SelectedId)??schemes.FirstOrDefault();north.Value=site.NorthDegrees;WriteConstraints(constraints);showEdges=false;BuildLeft();Refresh();status.Text="工程已打开";}catch(Exception ex){status.Text=ex.Message;}}
     async Task Save(){if(site==null)return;try{var f=await PickSave("Lot_Test 工程",".lottest");if(f!=null){ProjectStore.Save(f.Path,new(1,site,constraints,schemes,selected?.Id));status.Text="工程已保存";}}catch(Exception ex){status.Text=ex.Message;}}
     async Task Export(){if(site==null||selected==null){status.Text="请先生成并选择方案";return;}try{
         var siteSnapshot=site;var schemeSnapshot=selected;var format=new ComboBox{ItemsSource=new[]{"DXF · AutoCAD","3DM · Rhino","SKP · SketchUp"},SelectedIndex=0};
@@ -181,6 +182,7 @@ public sealed partial class MainWindow:Window{
         if(pickEdges)for(int i=0;i<s.Boundary.Length;i++){int n=i;var a=Pt(s.Boundary[i]);var b=Pt(s.Boundary[(i+1)%s.Boundary.Length]);var l=new Line{X1=a.X,Y1=a.Y,X2=b.X,Y2=b.Y,Stroke=edge==i?Brush(0,103,192):Brush(181,72,67),StrokeThickness=edge==i?5:3};l.PointerPressed+=(_,__)=>{edge=n;UpdateRight();Draw();};canvas.Children.Add(l);}
     }
 }
+
 
 
 
