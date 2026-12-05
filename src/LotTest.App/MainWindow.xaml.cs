@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Input;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
 using LotTest.Core;
+using Geometry=LotTest.Core.Geometry;
 using LotTest.Export;
 using WPoint=Windows.Foundation.Point;
 using WColor=Windows.UI.Color;
@@ -69,7 +70,7 @@ public sealed partial class MainWindow:Window{
             try{var result=await Task.Run(()=>Solver.Generate(snapshot,c,42,local.Token),local.Token);
                 if(id!=generation||local.IsCancellationRequested)return;schemes=result.Schemes;selected=schemes.FirstOrDefault();showEdges=false;status.Text=result.Message+"；"+schemes.Length+" 个候选";Refresh();}
             catch(OperationCanceledException){if(id==generation)status.Text="生成已取消，保留旧方案";}
-            finally{if(id==generation){cancel.IsEnabled=false;cts=null;}local.Dispose();}
+            finally{if(ReferenceEquals(cts,local)){cancel.IsEnabled=false;cts=null;}local.Dispose();}
         }catch(Exception ex){status.Text=ex.Message;}
     }
     async Task<Windows.Storage.StorageFile?> PickOpen(string ext){var p=new FileOpenPicker();InitializeWithWindow.Initialize(p,WindowNative.GetWindowHandle(this));p.FileTypeFilter.Add(ext);return await p.PickSingleFileAsync();}
@@ -80,7 +81,7 @@ public sealed partial class MainWindow:Window{
             var unit=new ComboBox{ItemsSource=new[]{"米","毫米","厘米","英尺","英寸"},SelectedIndex=0};
             var d=new ContentDialog{Title="确认 DXF 单位",Content=unit,PrimaryButtonText="导入",CloseButtonText="取消",XamlRoot=Root.XamlRoot};
             if(await d.ShowAsync()!=ContentDialogResult.Primary)return;loaded=Dxf.Read(f.Path,new[]{1d,.001,.01,.3048,.0254}[unit.SelectedIndex]);}
-        cts?.Cancel();generation++;cancel.IsEnabled=false;site=loaded;schemes=[];selected=null;edge=0;showEdges=true;is3d=false;ToggleCompare(false);BuildLeft();Refresh();status.Text="地块已导入。点击边线设置退线；未确认条件仅用于假设测算。";
+        cts?.Cancel();cts=null;generation++;cancel.IsEnabled=false;site=loaded;schemes=[];selected=null;edge=0;showEdges=true;is3d=false;ToggleCompare(false);BuildLeft();Refresh();status.Text="地块已导入。点击边线设置退线；未确认条件仅用于假设测算。";
     }catch(Exception ex){status.Text="导入失败："+ex.Message;}}
     async Task Open(){try{var f=await PickOpen(".lottest");if(f==null)return;var p=ProjectStore.Load(f.Path);cts?.Cancel();generation++;cancel.IsEnabled=false;site=p.Site;constraints=p.Constraints;schemes=p.Schemes;selected=schemes.FirstOrDefault(s=>s.Id==p.SelectedId)??schemes.FirstOrDefault();north.Value=site.NorthDegrees;WriteConstraints(constraints);showEdges=false;BuildLeft();Refresh();status.Text="工程已打开";}catch(Exception ex){status.Text=ex.Message;}}
     async Task Save(){if(site==null)return;try{var f=await PickSave("Lot_Test 工程",".lottest");if(f!=null){ProjectStore.Save(f.Path,new(1,site,constraints,schemes,selected?.Id));status.Text="工程已保存";}}catch(Exception ex){status.Text=ex.Message;}}
@@ -139,3 +140,4 @@ public sealed partial class MainWindow:Window{
         if(pickEdges)for(int i=0;i<s.Boundary.Length;i++){int n=i;var a=Pt(s.Boundary[i]);var b=Pt(s.Boundary[(i+1)%s.Boundary.Length]);var l=new Line{X1=a.X,Y1=a.Y,X2=b.X,Y2=b.Y,Stroke=edge==i?Brush(0,103,192):Brush(181,72,67),StrokeThickness=edge==i?5:3};l.PointerPressed+=(_,__)=>{edge=n;UpdateRight();Draw();};canvas.Children.Add(l);}
     }
 }
+

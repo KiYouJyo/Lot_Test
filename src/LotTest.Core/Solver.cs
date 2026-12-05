@@ -8,7 +8,7 @@ public static class Solver {
         double longest=0,axis=0;
         for(int i=0;i<s.Boundary.Length;i++){var d=s.Boundary[(i+1)%s.Boundary.Length]-s.Boundary[i];if(d.Length>longest){longest=d.Length;axis=Math.Atan2(d.Y,d.X)*180/Math.PI;}}
         var angles=new[]{s.NorthDegrees-90,axis,axis+90,s.NorthDegrees}.Distinct().ToArray();
-        int cap=Math.Min(26,(int)Math.Floor(c.HeightLimit/Rules.MinimumFloorHeight));
+        int cap=(int)Math.Min(26,Math.Floor(c.HeightLimit/Rules.MinimumFloorHeight));
         foreach(var family in new[]{"板式","错列","点式","点板混合"})
         foreach(var angle in angles)
         foreach(double width in family=="点式"?new[]{20d,24,28}:new[]{32d,44,56})
@@ -56,3 +56,4 @@ public static class Solver {
         return new(distinct.ToArray(),distinct.Count==0?"未找到满足指定几何约束的方案；检查退线、间距与目标":"概念方案；法规未全面核验");
     }
 }
+

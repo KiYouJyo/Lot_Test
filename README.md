@@ -2,7 +2,11 @@
 
 面向中国常规住宅地块的前期建筑形态自动生成工具。以 TestFit 的自动化与实时可视化为参考，在给定用地及形态约束下快速生成多套可比较、可导出的建筑体量方案。
 
-**项目状态：前期设计与技术预研；尚无可运行软件。**
+**项目状态：M0–M5 初步代码已入库，尚未完成 Windows 构建与完整法规/格式验收。**
+
+[实际实现进度、已知限制与构建说明](docs/IMPLEMENTATION.md)
+
+Windows 下运行 `powershell -ExecutionPolicy Bypass -File scripts/build.ps1`；核心测试可独立运行 `dotnet run --project tests/LotTest.Smoke`。
 
 ## 产品流程
 

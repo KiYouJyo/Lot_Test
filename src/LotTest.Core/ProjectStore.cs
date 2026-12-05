@@ -4,5 +4,6 @@ namespace LotTest.Core;
 public static class ProjectStore {
     static readonly JsonSerializerOptions Options=new(){WriteIndented=true,Converters={new JsonStringEnumConverter()}};
     public static void Save(string path,Project project){string tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";try{File.WriteAllText(tmp,JsonSerializer.Serialize(project,Options));File.Move(tmp,path,true);}finally{if(File.Exists(tmp))File.Delete(tmp);}}
-    public static Project Load(string path){var p=JsonSerializer.Deserialize<Project>(File.ReadAllText(path),Options)??throw new FormatException("工程为空");if(p.SchemaVersion!=1)throw new FormatException("不支持该工程版本");Geometry.Validate(p.Site);Rules.Validate(p.Constraints);return p;}
+    public static Project Load(string path){var p=JsonSerializer.Deserialize<Project>(File.ReadAllText(path),Options)??throw new FormatException("工程为空");if(p.SchemaVersion!=1)throw new FormatException("不支持该工程版本");Geometry.Validate(p.Site);Rules.Validate(p.Constraints);var inset=Geometry.Inset(p.Site);var schemes=p.Schemes.Select(s=>s with{Metrics=Rules.Measure(p.Site,s.Buildings),Checks=Rules.Evaluate(p.Site,p.Constraints,s.Buildings,inset)}).Where(s=>!s.Checks.Any(r=>r.Status==CheckStatus.Fail)).ToArray();return p with{Schemes=schemes};}
 }
+

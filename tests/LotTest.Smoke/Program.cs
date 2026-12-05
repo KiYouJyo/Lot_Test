@@ -15,4 +15,11 @@ var path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".dxf");
 try {Dxf.Write(path,site,result.Schemes[0]);Assert(File.ReadAllText(path).Contains("LWPOLYLINE"),"I02 actual DXF");}finally{File.Delete(path);}
 path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".lottest");
 try{ProjectStore.Save(path,new(1,site,c,result.Schemes,result.Schemes[0].Id));var p=ProjectStore.Load(path);Assert(p.Site.Area==site.Area&&p.Schemes.Length==result.Schemes.Length,"project roundtrip");}finally{File.Delete(path);}
+path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".dxf");
+try{
+    File.WriteAllText(path,string.Join("\n",new[]{"0","SECTION","2","HEADER","9","$INSUNITS","70","4","0","ENDSEC","0","SECTION","2","ENTITIES","0","LWPOLYLINE","90","4","70","1","10","10000","20","20000","10","210000","20","20000","10","210000","20","120000","10","10000","20","120000","0","ENDSEC","0","EOF"})+"\n");
+    var read=Dxf.Read(path);Assert(Math.Abs(read.Area-20000)<1e-6&&read.Origin==new P(10,20),"I01 DXF millimeters");
+}finally{File.Delete(path);}
+Assert(Math.Abs(Rules.EffectiveSetback(new EdgeCondition(Adjacent.Road,RoadClass.Arterial,2,ReferenceLine.RoadRedline,1,true))-4)<1e-6,"R02 conservative road redline envelope");
 Console.WriteLine("All smoke tests passed");
+
