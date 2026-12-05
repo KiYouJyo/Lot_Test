@@ -31,7 +31,17 @@ var trapezoid=Geometry.ValidateConvex(new[]{new P(0,0),new P(200,0),new P(170,10
 var trapSite=new Site(trapezoid,new(0,0),1,Enumerable.Repeat(new EdgeCondition(Setback:8),4).ToArray());
 Assert(Geometry.Inset(trapSite).All(p=>Geometry.Contains(trapezoid,p))&&Geometry.Area(Geometry.Inset(trapSite))<trapSite.Area,"G04 trapezoid");
 Assert(!Rules.ValidBuilding(new("bad","板式",new(0,0),-1,10,0,1)),"invalid footprint");
+Assert(Sunlight.Standard("IV",true)?.RequiredHours==3,"R03 zone IV sunlight");
+Assert(Sunlight.Standard("III",true)?.RequiredHours==2&&Sunlight.Standard("III",false)?.RequiredHours==3,"R03 population sunlight");
+Assert(Sunlight.Standard("VI",true)?.RequiredHours==1,"R03 winter solstice");
+var sun=Sunlight.SunVector(30,20,12,90);Assert(sun.Vertical>0&&sun.Horizontal.Y<0,"solar noon south");
+var single=new Building("south","板式",new(100,25),30,10,0,8);
+var northern=new Building("north","板式",new(100,40),30,10,0,8);
+var sunlight=Sunlight.Estimate(site,c with{Zone="III",Latitude=30},[single,northern]);
+Assert(sunlight!=null&&sunlight.Samples==6&&sunlight.WorstHours<sunlight.MeanHours,"internal solar occlusion");
+Assert(screened.Schemes.All(s=>s.Sunlight!=null),"solar candidate estimates");
 Console.WriteLine("All smoke tests passed");
+
 
 
 

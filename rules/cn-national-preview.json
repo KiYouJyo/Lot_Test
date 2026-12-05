@@ -27,7 +27,25 @@
     },
     {
       "clause": "3.1.2",
-      "status": "pending exact sunlight model"
+      "status": "concept solar sampling implemented; legal compliance unknown",
+      "zoneGroups": {
+        "I/II/III/VII": {
+          "day": "major cold",
+          "hours": [
+            2,
+            3
+          ]
+        },
+        "IV": {
+          "day": "major cold",
+          "hours": 3
+        },
+        "V/VI": {
+          "day": "winter solstice",
+          "hours": 1
+        }
+      },
+      "sourcePage": 5
     }
   ]
 }

@@ -13,7 +13,7 @@ public static class Rules {
     }
     public static void Validate(Constraints c){
         if(new[]{c.TargetFar,c.FarLimit,c.CoverageLimit,c.HeightLimit,c.Spacing}.Any(x=>!double.IsFinite(x))||
-           c.TargetFar<=0||c.FarLimit<=0||c.CoverageLimit<=0||c.CoverageLimit>1||c.HeightLimit<3||c.Spacing<=0)throw new ArgumentException("开发条件无效；请检查容积率、密度、限高及间距");
+           (c.Latitude.HasValue&&(!double.IsFinite(c.Latitude.Value)||c.Latitude.Value<0||c.Latitude.Value>60))||c.TargetFar<=0||c.FarLimit<=0||c.CoverageLimit<=0||c.CoverageLimit>1||c.HeightLimit<3||c.Spacing<=0)throw new ArgumentException("开发条件无效；请检查容积率、密度、限高及间距");
     }
     public static bool ValidBuilding(Building b)=>new[]{b.Width,b.Depth,b.Center.X,b.Center.Y,b.Angle,b.FloorHeight}.All(double.IsFinite)&&b.Width>0&&b.Depth>0&&b.Floors>0&&b.Floors<=26&&b.FloorHeight>=MinimumFloorHeight;
     public static Metrics Measure(Site s,Building[] b)=>new(b.Sum(x=>x.Area*x.Floors)/s.Area,b.Sum(x=>x.Area)/s.Area,b.Sum(x=>x.Area*x.Floors),b.Length,b.Length==0?0:b.Max(x=>x.Height));
@@ -36,14 +36,15 @@ public static class Rules {
             var p=BlockProfiles.Match(c.Zone,c.HighDensity?b.Max(x=>x.Floors):avg,c.HighDensity);
             bool ok=p!=null&&m.Far<=p.FarMax+Geometry.Eps&&m.Coverage<=p.CoverageMax+Geometry.Eps&&m.MaxHeight<=p.HeightMax+Geometry.Eps;
             Check("BLOCK_UPPER_SCREEN",ok,p==null?"超出预设层数类别":$"街坊概念上限：FAR {p.FarMax:g}，密度 {p.CoverageMax:P0}，高度 {p.HeightMax:g} m",Source+" 3.1.1");
-            checks.Add(new("BLOCK_TABLE",CheckStatus.Unknown,"街坊上限为预筛；容积率区间下限、分类边界、真实绿地及高密度人口指标仍需核验",Source+" 3.1.1"));
+            checks.Add(new("BLOCK_TABLE",CheckStatus.Unknown,p==null?"超出表格适用类别":$"街坊参考容积率 {p.FarMin:g}–{p.FarMax:g}；绿地率下限 {p.GreenMin:P0}；实际计容口径、绿地及人口指标待核验",Source+" 3.1.1"));
         }
-        string sunlight=c.Zone switch{"V" or "VI"=>"冬至日 1h；9–15 时（真太阳时）","I" or "II" or "III" or "IV" or "VII"=>"大寒日；城区/镇区人口≥50万为2h，<50万为3h；8–16 时（真太阳时）",_=>"未选择气候区"};
-        checks.Add(new("SUNLIGHT",CheckStatus.NotImplemented,sunlight+"；底层窗台测点与实际遮挡、纬度未核验",Source+" 3.1.2"));
+        var solar=Sunlight.Standard(c.Zone,c.PopulationAtLeast500k);
+        checks.Add(new("SUNLIGHT",CheckStatus.Unknown,solar==null?"未选择气候区":$"{(solar.Month==1?"大寒日":"冬至日")} {solar.RequiredHours:g}h；{solar.StartHour}–{solar.EndHour}时（真太阳时）；实际窗台、周边遮挡和正式计算仍待核验",Source+" 3.1.2"));
         checks.Add(new("OTHER",CheckStatus.NotImplemented,"消防、配套、停车、绿地率等不在找形范围"));
         return checks.ToArray();
     }
 }
+
 
 
 

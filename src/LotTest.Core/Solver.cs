@@ -60,8 +60,12 @@ public static class Solver {
             if(!signatures.Add(k))return false;distinct.Add(s2 with{Id="方案 "+(char)('A'+distinct.Count)});return true;}
         foreach(var g in ranked.GroupBy(x=>x.Family))Add(g.First());
         foreach(var q in ranked){if(distinct.Count>=8)break;Add(q);}
-        return new(distinct.ToArray(),distinct.Count==0?"未找到满足指定几何约束的方案；检查退线、间距与目标":"概念方案；法规未全面核验");
+        // Solar estimates are computed only for the shortlisted geometry; optional filter is an explicit design preference, not legal approval.
+        var evaluated=distinct.Select(scheme=>scheme with{Sunlight=Sunlight.Estimate(s,c,scheme.Buildings,token)}).ToArray();
+        if(c.SunlightScreen)evaluated=evaluated.Where(scheme=>scheme.Sunlight is {FailingSamples:0}).ToArray();
+        return new(evaluated,evaluated.Length==0?"未找到满足指定约束的方案；检查退线、间距、目标及可选日照预筛":"概念方案；法规未全面核验");
     }
 }
+
 
 

@@ -24,6 +24,9 @@ public sealed partial class MainWindow:Window{
     readonly CheckBox confirmed=new(){Content="已确认项目规划条件"};
     readonly CheckBox block=new(){Content="按居住街坊指标预筛",IsChecked=true};
     readonly CheckBox dense=new(){Content="低层 / 多层高密度"};
+    readonly NumberBox latitude=Num("估算纬度（留空用分区代表值）",double.NaN,0,60,.5);
+    readonly ComboBox population=new(){Header="城区/镇区人口",ItemsSource=new[]{"未知（按较严估算）","50 万及以上","不足 50 万"},SelectedIndex=0};
+    readonly CheckBox sunScreen=new(){Content="仅保留日照估算达标候选"};
     readonly DispatcherTimer liveTimer=new(){Interval=TimeSpan.FromMilliseconds(400)};
     readonly Expander advancedSettings=new(){Header="其他项目条件",HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
     readonly Slider targetSlider=new(){Minimum=.1,Maximum=5,StepFrequency=.1,Value=2.5};
@@ -58,13 +61,13 @@ public sealed partial class MainWindow:Window{
     void BuildLeft(){
         left.Children.Clear();left.Children.Add(T("项目条件",20));left.Children.Add(T(site==null?"尚未导入地块":$"用地面积  {site.Area:N0} m²",17));
         left.Children.Add(zone);left.Children.Add(target);left.Children.Add(targetSlider);left.Children.Add(height);
-        if(advancedSettings.Content==null){var advanced=new StackPanel{Spacing=10};advanced.Children.Add(block);advanced.Children.Add(dense);advanced.Children.Add(north);advanced.Children.Add(far);advanced.Children.Add(coverage);advanced.Children.Add(spacing);advanced.Children.Add(confirmed);advancedSettings.Content=advanced;}
+        if(advancedSettings.Content==null){var advanced=new StackPanel{Spacing=10};advanced.Children.Add(block);advanced.Children.Add(dense);advanced.Children.Add(north);advanced.Children.Add(far);advanced.Children.Add(coverage);advanced.Children.Add(spacing);advanced.Children.Add(confirmed);advanced.Children.Add(latitude);advanced.Children.Add(population);advanced.Children.Add(sunScreen);advancedSettings.Content=advanced;}
         left.Children.Add(advancedSettings);
         left.Children.Add(Btn("编辑边界与退线",()=>{if(site==null)return;showEdges=true;is3d=false;edge=0;UpdateRight();Draw();}));
         left.Children.Add(generate);left.Children.Add(cancel);
     }
-    Constraints ReadConstraints()=>new(target.Value,far.Value,coverage.Value/100,height.Value,spacing.Value,zone.SelectedItem?.ToString()??"未选择",confirmed.IsChecked==true,block.IsChecked==true,dense.IsChecked==true);
-    void WriteConstraints(Constraints c){syncing=true;target.Value=c.TargetFar;targetSlider.Value=Math.Clamp(c.TargetFar,.1,5);far.Value=c.FarLimit;height.Value=c.HeightLimit;coverage.Value=c.CoverageLimit*100;spacing.Value=c.Spacing;zone.SelectedItem=c.Zone;confirmed.IsChecked=c.Confirmed;block.IsChecked=c.ResidentialBlock;dense.IsChecked=c.HighDensity;syncing=false;}
+    Constraints ReadConstraints()=>new(target.Value,far.Value,coverage.Value/100,height.Value,spacing.Value,zone.SelectedItem?.ToString()??"未选择",confirmed.IsChecked==true,block.IsChecked==true,dense.IsChecked==true,double.IsFinite(latitude.Value)?latitude.Value:null,population.SelectedIndex==0?null:population.SelectedIndex==1,sunScreen.IsChecked==true);
+    void WriteConstraints(Constraints c){syncing=true;target.Value=c.TargetFar;targetSlider.Value=Math.Clamp(c.TargetFar,.1,5);far.Value=c.FarLimit;height.Value=c.HeightLimit;coverage.Value=c.CoverageLimit*100;spacing.Value=c.Spacing;zone.SelectedItem=c.Zone;confirmed.IsChecked=c.Confirmed;block.IsChecked=c.ResidentialBlock;dense.IsChecked=c.HighDensity;latitude.Value=c.Latitude??double.NaN;population.SelectedIndex=c.PopulationAtLeast500k==null?0:c.PopulationAtLeast500k==true?1:2;sunScreen.IsChecked=c.SunlightScreen;syncing=false;}
     void Undo(){if(undo.Count==0||cts!=null)return;redo.Push(constraints);var desired=undo.Pop();WriteConstraints(desired);_ = Run(false);}
     void Redo(){if(redo.Count==0||cts!=null)return;undo.Push(constraints);var desired=redo.Pop();WriteConstraints(desired);_ = Run(false);}
     async Task Run(bool record=true){
@@ -118,6 +121,7 @@ public sealed partial class MainWindow:Window{
         }
         right.Children.Add(T(selected?.Id??"方案指标",20));if(selected==null)return;var m=selected.Metrics;
         foreach(var (l,v) in new[]{("容积率",m.Far.ToString("F2")),("估算计容面积",$"{m.FloorArea:N0} m²"),("建筑密度",m.Coverage.ToString("P1")),("建筑数量",m.Count+" 栋"),("最高建筑",$"{m.MaxHeight:F1} m")}){right.Children.Add(T(l));right.Children.Add(T(v,25));}
+        if(selected.Sunlight is {} solar){right.Children.Add(T("日照估算",16));right.Children.Add(T($"最短 {solar.WorstHours:F1} h / 参考 {solar.Standard.RequiredHours:g} h",20));right.Children.Add(T($"南向立面抽样 {solar.Samples} 点；{solar.FailingSamples} 点不足；纬度 {solar.Latitude:g}°{(solar.LatitudeAssumed?"（代表值）":"")}，不含界外遮挡",13));}
         right.Children.Add(T("形态约束",16));foreach(var r in selected.Checks.Where(x=>x.Status!=CheckStatus.Pass))right.Children.Add(T(r.Detail,13));
         right.Children.Add(Btn("比较方案",()=>ToggleCompare(true)));
     }
@@ -148,7 +152,9 @@ public sealed partial class MainWindow:Window{
         var arr=selected.Buildings.Select(b=>b.Id==id?b with{Center=b.Center+delta}:b).ToArray();
         var checks=Rules.Evaluate(site,constraints,arr,Geometry.Inset(site));
         if(checks.Any(r=>r.Status==CheckStatus.Fail)){status.Text="调整未应用："+checks.First(r=>r.Status==CheckStatus.Fail).Detail;return;}
-        var changed=selected with{Buildings=arr,Checks=checks,Metrics=Rules.Measure(site,arr)};
+        var solar=Sunlight.Estimate(site,constraints,arr);
+        if(constraints.SunlightScreen&&solar is not {FailingSamples:0}){status.Text="调整未应用：未满足日照估算筛选条件";return;}
+        var changed=selected with{Buildings=arr,Checks=checks,Metrics=Rules.Measure(site,arr),Sunlight=solar};
         schemes=schemes.Select(s=>s.Id==changed.Id?changed:s).ToArray();selected=changed;Refresh();status.Text="楼栋位置已调整（概念校核）";
     }
     void Render(Canvas canvas,Site? s,Scheme? scheme,bool three,double angle,double scale,bool pickEdges){
@@ -182,6 +188,7 @@ public sealed partial class MainWindow:Window{
         if(pickEdges)for(int i=0;i<s.Boundary.Length;i++){int n=i;var a=Pt(s.Boundary[i]);var b=Pt(s.Boundary[(i+1)%s.Boundary.Length]);var l=new Line{X1=a.X,Y1=a.Y,X2=b.X,Y2=b.Y,Stroke=edge==i?Brush(0,103,192):Brush(181,72,67),StrokeThickness=edge==i?5:3};l.PointerPressed+=(_,__)=>{edge=n;UpdateRight();Draw();};canvas.Children.Add(l);}
     }
 }
+
 
 
 
