@@ -46,3 +46,6 @@ CI a25885d：编译及 DXF/3DM/DAE 测试成功；桌面程序退出 0xC000027B�
 
 WinUI 启动 0xC000027B 诊断：参考 Microsoft WindowsAppSDK #6673 已解决的同类发布配置问题，启用 EnableMsixTooling 与 .NET SelfContained，并在发布后验证资源索引存在；是否解决本项目启动问题以 CI 实测为准。https://github.com/microsoft/WindowsAppSDK/issues/6673
 
+
+SKP 增加可选原生读回测试：通过 SUModelCreateFromFileWithStatus 重新打开文件，核验根组数、每栋6面及高度。设置 LOTTEST_REQUIRE_SKP=1 后缺 SDK 或读回失败均使验收失败。官方接口 https://extensions.sketchup.com/developers/sketchup_c_api/sketchup/struct_s_u_model_ref.html 。当前未获得运行库，原生 SKP 仍不标记已验证。
+

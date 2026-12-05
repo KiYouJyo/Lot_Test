@@ -35,3 +35,10 @@ Windows 下运行 `powershell -ExecutionPolicy Bypass -File scripts/build.ps1`�
 3. 指定气候区、确认项目条件及边界退线；默认值为概念假设，不是法定项目指标。
 4. 生成方案、切换二维/三维、比较、导出。SKP 需要授权的官方 SDK 运行库。
 
+
+## 预览版三维与文件交换
+
+- 三维视图使用本地 WebGL 网格和轨道相机，需 WebView2 Runtime；不可用时显示轴测回退。
+- 日照为基于概念体量、南向立面抽样及分区代表纬度的估算，不代表正式日照审查。
+- DXF 和 3DM 为原生设计文件；DAE 为 SketchUp 支持的真实三维交换格式（不是 SKP）。原生 SKP 需要官方授权 SDK，可用 `LOTTEST_REQUIRE_SKP=1` 强制执行原生写入/读回验收。SDK 官网：https://extensions.sketchup.com/sketchup-sdk 。
+- CI 发布必须经过核心、文件交换和桌面启动测试；当前运行结果以 Actions 为准。

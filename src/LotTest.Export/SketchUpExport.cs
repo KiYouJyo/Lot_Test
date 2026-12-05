@@ -10,6 +10,12 @@ public static class SketchUpExport {
     [DllImport(Dll,CallingConvention=CallingConvention.Cdecl)] static extern void SUTerminate();
     [DllImport(Dll,CallingConvention=CallingConvention.Cdecl)] static extern int SUModelCreate(ref Ref model);
     [DllImport(Dll,CallingConvention=CallingConvention.Cdecl)] static extern int SUModelRelease(ref Ref model);
+    [DllImport(Dll,CallingConvention=CallingConvention.Cdecl)] static extern int SUModelCreateFromFileWithStatus(ref Ref model,[MarshalAs(UnmanagedType.LPUTF8Str)]string path,out int status);
+    [DllImport(Dll,CallingConvention=CallingConvention.Cdecl)] static extern int SUEntitiesGetNumGroups(Ref entities,out nuint count);
+    [DllImport(Dll,CallingConvention=CallingConvention.Cdecl)] static extern int SUEntitiesGetGroups(Ref entities,nuint len,[Out]Ref[] groups,out nuint count);
+    [DllImport(Dll,CallingConvention=CallingConvention.Cdecl)] static extern int SUEntitiesGetNumFaces(Ref entities,out nuint count);
+    [StructLayout(LayoutKind.Sequential)] struct Bounds {public Point Min,Max;}
+    [DllImport(Dll,CallingConvention=CallingConvention.Cdecl)] static extern int SUEntitiesGetBoundingBox(Ref entities,out Bounds bbox);
     [DllImport(Dll,CallingConvention=CallingConvention.Cdecl)] static extern int SUModelGetEntities(Ref model,ref Ref entities);
     [DllImport(Dll,CallingConvention=CallingConvention.Cdecl)] static extern int SUModelSaveToFile(Ref model,[MarshalAs(UnmanagedType.LPUTF8Str)]string path);
     [DllImport(Dll,CallingConvention=CallingConvention.Cdecl)] static extern int SUGroupCreate(ref Ref group);
@@ -28,6 +34,20 @@ public static class SketchUpExport {
     static readonly object Gate=new();
     static void Ok(int result){if(result!=0)throw new IOException("SketchUp C API error "+result);}
     public static bool Available(){if(!OperatingSystem.IsWindows())return false;if(!NativeLibrary.TryLoad(Dll,typeof(SketchUpExport).Assembly,null,out var h))return false;NativeLibrary.Free(h);return true;}
+    public sealed record Readback(int Groups,double[] BuildingHeightsM,int[] BuildingFaceCounts);
+    public static Readback Inspect(string path){
+        if(!Available())throw new NotSupportedException("SketchUp C SDK unavailable");
+        lock(Gate){SUInitialize();Ref model=default;
+            try{
+                Ok(SUModelCreateFromFileWithStatus(ref model,path,out _));Ref root=default;Ok(SUModelGetEntities(model,ref root));
+                Ok(SUEntitiesGetNumGroups(root,out var count));var groups=new Ref[checked((int)count)];
+                Ok(SUEntitiesGetGroups(root,count,groups,out var actual));var heights=new List<double>();var faces=new List<int>();
+                for(int i=0;i<(int)actual;i++){Ref ents=default;Ok(SUGroupGetEntities(groups[i],ref ents));Ok(SUEntitiesGetNumFaces(ents,out var faceCount));
+                    if(faceCount==0)continue;Ok(SUEntitiesGetBoundingBox(ents,out var bounds));heights.Add((bounds.Max.Z-bounds.Min.Z)*.0254);faces.Add((int)faceCount);}
+                return new((int)actual,heights.Order().ToArray(),faces.ToArray());
+            }finally{if(model.Ptr!=IntPtr.Zero)SUModelRelease(ref model);SUTerminate();}
+        }
+    }
     public static void Write(string path,Site site,Scheme scheme,bool original=true){
         if(!Available())throw new NotSupportedException("需要合法安装的 x64 SketchUp C SDK 运行库（SketchUpAPI.dll 及依赖）");
         lock(Gate){
@@ -58,3 +78,4 @@ public static class SketchUpExport {
         }
     }
 }
+

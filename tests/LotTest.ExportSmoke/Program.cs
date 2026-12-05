@@ -26,6 +26,13 @@ try{
     Assert(xml.Descendants(ns+"unit").Single().Attribute("meter")?.Value=="1","DAE meter units");
     File.WriteAllText(Path.Combine(dir,"expected.json"),System.Text.Json.JsonSerializer.Serialize(new{count=scheme.Buildings.Length,siteArea=site.Area,originX=site.Origin.X,originY=site.Origin.Y}));
     Console.WriteLine("DXF sample emitted for independent parser; SKP requires separately licensed runtime.");
-    if(SketchUpExport.Available()){SketchUpExport.Write(Path.Combine(dir,"sample.skp"),site,scheme);Console.WriteLine("SKP emitted; independent readback pending");}
+    if(SketchUpExport.Available()){
+        var skp=Path.Combine(dir,"sample.skp");SketchUpExport.Write(skp,site,scheme);var back=SketchUpExport.Inspect(skp);
+        Assert(back.Groups==scheme.Buildings.Length+2,"SKP group count");
+        Assert(back.BuildingFaceCounts.Length==scheme.Buildings.Length&&back.BuildingFaceCounts.All(x=>x==6),"SKP six faces per mass");
+        Assert(back.BuildingHeightsM.Zip(scheme.Buildings.Select(b=>b.Height).Order(),(a,b)=>Math.Abs(a-b)<.001).All(x=>x)&&back.BuildingHeightsM.Length==scheme.Buildings.Length,"SKP native height readback");
+    }else if(Environment.GetEnvironmentVariable("LOTTEST_REQUIRE_SKP")=="1")throw new Exception("Licensed SketchUp C SDK required for SKP acceptance");
+    else Console.WriteLine("SKIP native SKP: licensed runtime not installed");
 }finally{if(args.Length==0)Directory.Delete(dir,true);}
+
 
