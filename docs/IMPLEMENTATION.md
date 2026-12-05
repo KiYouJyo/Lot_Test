@@ -37,3 +37,6 @@ CI 28ba8dc（https://github.com/KiYouJyo/Lot_Test/actions/runs/47470136066）：
 
 增加真实 COLLADA 1.4.1 三维交换导出（SketchUp 可导入），明确区分原生 SKP；SDK 官网目前不提供公共下载：https://extensions.sketchup.com/sketchup-sdk 。增加 Windows 桌面启动及实际二维/三维渲染 smoke test，不把编译成功等同于交互验收。等待 CI。
 
+
+增加日照筛选搜索预算（最多96组不同候选特征，而非先只筛前8组）、拖动即时几何预览、重新导入时清空旧项目条件、GB 55031-2022 3.1/3.2 概念面积及高度口径的未核验说明，并将规则明细折叠避免堆叠小字。GB 55031 公开条文：https://gf.cabr-fire.com/m/article-41794.htm 。
+

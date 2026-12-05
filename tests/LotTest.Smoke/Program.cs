@@ -40,7 +40,9 @@ var northern=new Building("north","板式",new(100,40),30,10,0,8);
 var sunlight=Sunlight.Estimate(site,c with{Zone="III",Latitude=30},[single,northern]);
 Assert(sunlight!=null&&sunlight.Samples==6&&sunlight.WorstHours<sunlight.MeanHours,"internal solar occlusion");
 Assert(screened.Schemes.All(s=>s.Sunlight!=null),"solar candidate estimates");
+var filtered=Solver.Generate(site,c with{Zone="III",Latitude=30,SunlightScreen=true});Assert(filtered.Schemes.All(s=>s.Sunlight is {FailingSamples:0}),"solar shortlist filter");
 Console.WriteLine("All smoke tests passed");
+
 
 
 

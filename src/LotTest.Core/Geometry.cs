@@ -59,7 +59,8 @@ public static class Geometry {
     public static void Validate(Site s){
         var p=ValidateConvex(s.Boundary);
         if(p.Length!=s.Boundary.Length||SignedArea(s.Boundary)<=0||s.Edges.Length!=p.Length)throw new ArgumentException("边界或边属性无效");
-        if(!double.IsFinite(s.SourceMetersPerUnit)||s.SourceMetersPerUnit<=0)throw new ArgumentException("单位无效");
+        if(!double.IsFinite(s.Origin.X)||!double.IsFinite(s.Origin.Y)||!double.IsFinite(s.NorthDegrees)||!double.IsFinite(s.SourceMetersPerUnit)||s.SourceMetersPerUnit<=0)throw new ArgumentException("单位无效");
         if(s.Edges.Any(e=>!double.IsFinite(e.Setback)||e.Setback<0||!double.IsFinite(e.RoadOffset)))throw new ArgumentException("退线或红线偏移无效");
     }
 }
+

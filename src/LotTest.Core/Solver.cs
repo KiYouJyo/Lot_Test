@@ -55,17 +55,19 @@ public static class Solver {
             }
         }
         var ranked=best.OrderBy(x=>Math.Abs(x.Metrics.Far-c.TargetFar)).ThenBy(x=>x.Metrics.Coverage).ToList();
-        var distinct=new List<Scheme>();var signatures=new HashSet<string>();
-        bool Add(Scheme s2){string k=s2.Family+"/"+s2.Buildings.Length+"/"+Math.Round(s2.Metrics.Coverage,2)+"/"+Math.Round(s2.Metrics.MaxHeight/3);
+        var distinct=new List<Scheme>();var signatures=new HashSet<string>();int budget=c.SunlightScreen?96:8;
+        bool Add(Scheme s2){string k=s2.Family+"/"+s2.Buildings.Length+"/"+Math.Round(s2.Metrics.Coverage,2)+"/"+Math.Round(s2.Metrics.MaxHeight/3)+"/"+Math.Round(s2.Buildings[0].Angle%180);
             if(!signatures.Add(k))return false;distinct.Add(s2 with{Id="方案 "+(char)('A'+distinct.Count)});return true;}
         foreach(var g in ranked.GroupBy(x=>x.Family))Add(g.First());
-        foreach(var q in ranked){if(distinct.Count>=8)break;Add(q);}
+        foreach(var q in ranked){if(distinct.Count>=budget)break;Add(q);}
         // Solar estimates are computed only for the shortlisted geometry; optional filter is an explicit design preference, not legal approval.
-        var evaluated=distinct.Select(scheme=>scheme with{Sunlight=Sunlight.Estimate(s,c,scheme.Buildings,token)}).ToArray();
-        if(c.SunlightScreen)evaluated=evaluated.Where(scheme=>scheme.Sunlight is {FailingSamples:0}).ToArray();
-        return new(evaluated,evaluated.Length==0?"未找到满足指定约束的方案；检查退线、间距、目标及可选日照预筛":"概念方案；法规未全面核验");
+        var evaluated=distinct.Select(scheme=>scheme with{Sunlight=Sunlight.Estimate(s,c,scheme.Buildings,token)});
+        if(c.SunlightScreen)evaluated=evaluated.Where(scheme=>scheme.Sunlight is {FailingSamples:0});
+        var final=evaluated.Take(8).ToArray();
+        return new(final,final.Length==0?"未找到满足指定约束的方案；检查退线、间距、目标及可选日照预筛":"概念方案；法规未全面核验");
     }
 }
+
 
 
 

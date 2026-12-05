@@ -22,6 +22,7 @@ public static class Rules {
         void Check(string id,bool ok,string detail,string source="项目条件")=>checks.Add(new(id,ok?CheckStatus.Pass:CheckStatus.Fail,detail,source));
         Check("GEOM",b.Length>0&&b.All(ValidBuilding)&&b.All(x=>x.Footprint.All(p=>Geometry.Contains(inset,p))),"完整基底位于控制线内");
         Check("FAR",m.Far<=c.FarLimit+Geometry.Eps,"计容面积为等截面体量估算");
+        checks.Add(new("AREA_ACCOUNTING",CheckStatus.Unknown,"标准层外墙外边界面积×层数；阳台、架空层、屋面及地块计容口径尚未建模","GB 55031-2022 3.1 / 3.2"));
         Check("COVERAGE",m.Coverage<=c.CoverageLimit+Geometry.Eps,"基底面积 / 用地面积");
         Check("HEIGHT",m.MaxHeight<=c.HeightLimit+Geometry.Eps,"层数 × 层高，概念高度");
         Check("FLOOR_HEIGHT",b.All(x=>x.FloorHeight>=MinimumFloorHeight),"新建住宅层高下限 3m",Source+" 4.1.2(1)");
@@ -44,6 +45,7 @@ public static class Rules {
         return checks.ToArray();
     }
 }
+
 
 
 

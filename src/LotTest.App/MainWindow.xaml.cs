@@ -91,7 +91,7 @@ public sealed partial class MainWindow:Window{
             var unit=new ComboBox{ItemsSource=new[]{"米","毫米","厘米","英尺","英寸"},SelectedIndex=0};
             var d=new ContentDialog{Title="确认 DXF 单位",Content=unit,PrimaryButtonText="导入",CloseButtonText="取消",XamlRoot=Root.XamlRoot};
             if(await d.ShowAsync()!=ContentDialogResult.Primary)return;loaded=Dxf.Read(f.Path,new[]{1d,.001,.01,.3048,.0254}[unit.SelectedIndex]);}
-        cts?.Cancel();cts=null;generation++;cancel.IsEnabled=false;site=loaded;undo.Clear();redo.Clear();schemes=[];selected=null;edge=0;showEdges=true;is3d=false;ToggleCompare(false);BuildLeft();Refresh();status.Text="地块已导入。点击边线设置退线；未确认条件仅用于假设测算。";
+        cts?.Cancel();cts=null;generation++;cancel.IsEnabled=false;site=loaded;constraints=new Constraints(ResidentialBlock:true);WriteConstraints(constraints);north.Value=loaded.NorthDegrees;undo.Clear();redo.Clear();schemes=[];selected=null;edge=0;showEdges=true;is3d=false;ToggleCompare(false);BuildLeft();Refresh();status.Text="地块已导入。点击边线设置退线；未确认条件仅用于假设测算。";
     }catch(Exception ex){status.Text="导入失败："+ex.Message;}}
     async Task Open(){try{var f=await PickOpen(".lottest");if(f==null)return;var p=ProjectStore.Load(f.Path);cts?.Cancel();generation++;cancel.IsEnabled=false;site=p.Site;undo.Clear();redo.Clear();constraints=p.Constraints;schemes=p.Schemes;selected=schemes.FirstOrDefault(s=>s.Id==p.SelectedId)??schemes.FirstOrDefault();north.Value=site.NorthDegrees;WriteConstraints(constraints);showEdges=false;BuildLeft();Refresh();status.Text="工程已打开";}catch(Exception ex){status.Text=ex.Message;}}
     async Task Save(){if(site==null)return;try{var f=await PickSave("Lot_Test 工程",".lottest");if(f!=null){ProjectStore.Save(f.Path,new(1,site,constraints,schemes,selected?.Id));status.Text="工程已保存";}}catch(Exception ex){status.Text=ex.Message;}}
@@ -122,7 +122,7 @@ public sealed partial class MainWindow:Window{
         right.Children.Add(T(selected?.Id??"方案指标",20));if(selected==null)return;var m=selected.Metrics;
         foreach(var (l,v) in new[]{("容积率",m.Far.ToString("F2")),("估算计容面积",$"{m.FloorArea:N0} m²"),("建筑密度",m.Coverage.ToString("P1")),("建筑数量",m.Count+" 栋"),("最高建筑",$"{m.MaxHeight:F1} m")}){right.Children.Add(T(l));right.Children.Add(T(v,25));}
         if(selected.Sunlight is {} solar){right.Children.Add(T("日照估算",16));right.Children.Add(T($"最短 {solar.WorstHours:F1} h / 参考 {solar.Standard.RequiredHours:g} h",20));right.Children.Add(T($"南向立面抽样 {solar.Samples} 点；{solar.FailingSamples} 点不足；纬度 {solar.Latitude:g}°{(solar.LatitudeAssumed?"（代表值）":"")}，不含界外遮挡",13));}
-        right.Children.Add(T("形态约束",16));foreach(var r in selected.Checks.Where(x=>x.Status!=CheckStatus.Pass))right.Children.Add(T(r.Detail,13));
+        right.Children.Add(T("形态约束",16));var unresolved=selected.Checks.Count(x=>x.Status==CheckStatus.Unknown||x.Status==CheckStatus.NotImplemented);right.Children.Add(T($"{selected.Checks.Count(x=>x.Status==CheckStatus.Pass)} 项概念检查通过 · {unresolved} 项未核验",14));var ruleDetails=new StackPanel{Spacing=8};foreach(var r in selected.Checks)ruleDetails.Children.Add(T($"{r.Status switch{CheckStatus.Pass=>"通过",CheckStatus.Fail=>"不满足",CheckStatus.NotApplicable=>"不适用",_=>"未核验"}} · {r.Detail}（{r.Source}）",13));right.Children.Add(new Expander{Header="查看检查依据",Content=ruleDetails,HorizontalAlignment=HorizontalAlignment.Stretch});
         right.Children.Add(Btn("比较方案",()=>ToggleCompare(true)));
     }
     void ToggleCompare(bool show){workspace.Visibility=show?Visibility.Collapsed:Visibility.Visible;comparison.Visibility=show?Visibility.Visible:Visibility.Collapsed;if(show)BuildComparison();}
@@ -218,10 +218,11 @@ public sealed partial class MainWindow:Window{
                 }else{
                     var shape=DrawPolygon(f.Select(p=>Pt(p)),Brush(131,161,181),Brush(84,120,146));
                     if(ReferenceEquals(canvas,viewport)){
-                        WPoint start=default;bool dragging=false;
+                        WPoint start=default;bool dragging=false;var translation=new TranslateTransform();shape.RenderTransform=translation;
                         shape.PointerPressed+=(_,e)=>{if(cts!=null)return;start=e.GetCurrentPoint(canvas).Position;dragging=shape.CapturePointer(e.Pointer);e.Handled=true;};
-                        shape.PointerReleased+=(_,e)=>{if(!dragging)return;dragging=false;var end=e.GetCurrentPoint(canvas).Position;shape.ReleasePointerCapture(e.Pointer);var dx=(end.X-start.X)/k;var dy=-(end.Y-start.Y)/k;if(Math.Abs(dx)+Math.Abs(dy)>.01)MoveBuilding(b.Id,new(dx,dy));e.Handled=true;};
-                        shape.PointerCaptureLost+=(_,__)=>dragging=false;
+                        shape.PointerMoved+=(_,e)=>{if(!dragging)return;var point=e.GetCurrentPoint(canvas).Position;translation.X=point.X-start.X;translation.Y=point.Y-start.Y;};
+                        shape.PointerReleased+=(_,e)=>{if(!dragging)return;dragging=false;translation.X=translation.Y=0;var end=e.GetCurrentPoint(canvas).Position;shape.ReleasePointerCapture(e.Pointer);var dx=(end.X-start.X)/k;var dy=-(end.Y-start.Y)/k;if(Math.Abs(dx)+Math.Abs(dy)>.01)MoveBuilding(b.Id,new(dx,dy));e.Handled=true;};
+                        shape.PointerCaptureLost+=(_,__)=>{dragging=false;translation.X=translation.Y=0;};
                     }
                 }
             }
@@ -229,6 +230,7 @@ public sealed partial class MainWindow:Window{
         if(pickEdges)for(int i=0;i<s.Boundary.Length;i++){int n=i;var a=Pt(s.Boundary[i]);var b=Pt(s.Boundary[(i+1)%s.Boundary.Length]);var l=new Line{X1=a.X,Y1=a.Y,X2=b.X,Y2=b.Y,Stroke=edge==i?Brush(0,103,192):Brush(181,72,67),StrokeThickness=edge==i?5:3};l.PointerPressed+=(_,__)=>{edge=n;UpdateRight();Draw();};canvas.Children.Add(l);}
     }
 }
+
 
 
 
