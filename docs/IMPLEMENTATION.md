@@ -52,3 +52,6 @@ SKP 增加可选原生读回测试：通过 SUModelCreateFromFileWithStatus 重�
 
 CI 736add9 的 trace 确认失败源为 MainWindow.InitializeComponent 的 XamlParseException（App 资源初始化成功），非求解或 WebGL。主窗口原本所有控件均由 C# 构建，现移除冗余 MainWindow.xaml，直接将 Root Grid 赋予 Window.Content，继续以启动 smoke 验证。
 
+
+CI 0afc012 实际产物为 LotTest.App.pri、Microsoft.UI.pri、Microsoft.UI.Xaml.Controls.pri 等，检查不应仅接受 resources.pri 名称；修正检查，保留真实启动测试为最终判据。
+
