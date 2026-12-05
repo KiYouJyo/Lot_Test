@@ -1,7 +1,10 @@
 $ErrorActionPreference = 'Stop'
 dotnet run --project tests/LotTest.Smoke -c Release
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+dotnet run --project tests/LotTest.ExportSmoke -c Release -- artifacts/format-test
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 dotnet build src/LotTest.App -c Release -p:Platform=x64
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 dotnet publish src/LotTest.App -c Release -p:Platform=x64 -o artifacts/win-x64
 exit $LASTEXITCODE
+

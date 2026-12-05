@@ -9,7 +9,7 @@ public static class RhinoExport {
         using var model=new File3dm();
         model.Settings.ModelUnitSystem=UnitSystem.Meters;
         Point3d Pt(P p,double z=0){var q=p+(original?site.Origin:new P());return new Point3d(q.X,q.Y,z);}
-        int Layer(string name)=>model.AllLayers.Add(new Layer{Name=name});
+        int Layer(string name){int index=model.AllLayers.AddLayer(name,System.Drawing.Color.SteelBlue);if(index<0)throw new IOException("3DM layer creation failed");return index;}
         int siteLayer=Layer("SITE"),insetLayer=Layer("SETBACK"),buildingLayer=Layer("BUILDING");
         PolylineCurve Curve(P[] p)=>new(p.Concat(new[]{p[0]}).Select(q=>Pt(q)));
         model.Objects.AddCurve(Curve(site.Boundary),new ObjectAttributes{LayerIndex=siteLayer,Name="Site boundary"});
@@ -24,3 +24,4 @@ public static class RhinoExport {
         if(!model.Write(path,8))throw new IOException("3DM 写入失败");
     }
 }
+

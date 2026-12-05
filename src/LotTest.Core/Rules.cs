@@ -37,9 +37,11 @@ public static class Rules {
             Check("BLOCK_UPPER_SCREEN",ok,p==null?"超出预设层数类别":$"街坊概念上限：FAR {p.FarMax:g}，密度 {p.CoverageMax:P0}，高度 {p.HeightMax:g} m",Source+" 3.1.1");
             checks.Add(new("BLOCK_TABLE",CheckStatus.Unknown,"街坊上限为预筛；容积率区间下限、分类边界、真实绿地及高密度人口指标仍需核验",Source+" 3.1.1"));
         }
-        checks.Add(new("SUNLIGHT",CheckStatus.NotImplemented,"缺实际纬度、窗台与周边遮挡；不宣称日照通过",Source+" 3.1.2"));
+        string sunlight=c.Zone switch{"V" or "VI"=>"冬至日 1h；9–15 时（真太阳时）","I" or "II" or "III" or "IV" or "VII"=>"大寒日；城区/镇区人口≥50万为2h，<50万为3h；8–16 时（真太阳时）",_=>"未选择气候区"};
+        checks.Add(new("SUNLIGHT",CheckStatus.NotImplemented,sunlight+"；底层窗台测点与实际遮挡、纬度未核验",Source+" 3.1.2"));
         checks.Add(new("OTHER",CheckStatus.NotImplemented,"消防、配套、停车、绿地率等不在找形范围"));
         return checks.ToArray();
     }
 }
+
 

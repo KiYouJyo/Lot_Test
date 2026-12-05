@@ -19,3 +19,6 @@ Windows 11 + VS2022/更高版本（.NET 8 SDK、Windows SDK、WinUI 工作负载
 
 新增 BlockProfiles.cs：按 I/VII、II/VI、III/IV/V 三组与普通/低多层高密度两表进行概念上限预筛。表格数据交叉核对扫描原版文本及转写（https://www.huaxiajianyan.com/ueditor/php/upload/file/20250731/1753950899139510.pdf 和 https://calc.xycost.com/Engineering/html/%E5%9B%BD%E5%AE%B6%E6%A0%87%E5%87%86GB55%E7%B3%BB%E5%88%97%E5%B7%A5%E7%A8%8B%E5%BB%BA%E8%AE%BE%E5%BC%BA%E5%88%B6%E6%80%A7%E8%A7%84%E8%8C%83%E6%B8%85%E5%8D%95/%E8%A7%84%E8%8C%8333/GB55038-2025/031.htm）；北京对照件的 OCR 存在误差，不能仅依据其 OCR。普通布局按建筑面积/基底面积的平均层数向上归入类别，高密度按最大层数保守筛选；不是正式规则解释。下限、绿地、人口指标与实际地块适用性待审，不宣称完整合规。新增目标滑块节流重算、二维楼栋拖动后校核。此前 CI 核心测试已通过（a74f91f），本轮修改需重新测试。
 
+
+首次 Windows CI 因 Rhino3dm AllLayers.Add 返回 void 编译失败，已改用 AddLayer。新增真实 3DM 写入/读回、实体/楼高检查及独立 ezdxf 解析测试。等待新提交的 CI 验证。
+

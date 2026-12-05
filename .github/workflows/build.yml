@@ -23,8 +23,14 @@ jobs:
           dotnet-version: '8.0.x'
       - shell: pwsh
         run: ./scripts/build.ps1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install ezdxf==1.4.2
+      - run: python tests/check_dxf.py artifacts/format-test
       - uses: actions/upload-artifact@v4
         with:
           name: Lot_Test-win-x64
           path: artifacts/win-x64/
           if-no-files-found: error
+
